@@ -116,7 +116,7 @@ describes optional routing rules.
 
 ## History
 
-Vanilla is the second generation of a server-side GA4 collector that has been in development and in use since May 2026.
+Vanilla is the second generation of a self-hosted GA4 collector that has been in development and in use since May 2026.
 
 - **First generation, May to October 2026.** A private multi-client collector (Fastify, a database with an admin panel, VPS or Cloudflare Worker deployment). It sent GA4 data through a mix of a helper `/g/collect` hit and Measurement Protocol, and also forwarded conversions to ad platforms.
 - **What it taught us.** Mixed transport could send the first `page_view` twice and lost session attribution on some MP events ([comparison](docs/measurement-protocol-notes.md#all-collect-comparison)). Consent depended on how each site loaded the script, so the collector could not enforce it itself. Many channels in one service made it hard to maintain and to explain.
