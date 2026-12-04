@@ -76,6 +76,7 @@ export function createVerdictEcho(host: object, now = Date.now, layerName?: stri
         traffic_phase: "agent",
         traffic_agent: vv.operator,
         traffic_agent_claim: claim,
+        traffic_replay: undefined,
         traffic_score: undefined,
         traffic_signals: undefined,
         traffic_source: "vanilla",

@@ -76,7 +76,7 @@ Set these in .env and rebuild the tracker. Invalid values stop startup. Agent ve
 
 To send through Google's [EU collection endpoint](https://developers.google.com/analytics/devguides/collection/protocol/ga4/reference), set `GA4_REGION=eu` in .env after installation and rebuild as described below. Leave it empty for the default endpoint.
 
-The tracker sends page views, final engagement time, up to two optional Visitor Verdict class updates per document, and the events named in `TRACKED_EVENTS`. Omit that setting to use the list in [.env.example](.env.example): common ecommerce events plus `generate_lead`, `sign_up`, `login` and `search`. To change it, set `TRACKED_EVENTS` in .env to a comma-separated list, which replaces the default, and rebuild as described below. An empty `TRACKED_EVENTS=` fails startup; omit it to use defaults. Other events are ignored. `page_view` is automatic and must not be listed.
+The tracker sends page views, final engagement time, up to three optional Visitor Verdict class updates per document, and the events named in `TRACKED_EVENTS`. Omit that setting to use the list in [.env.example](.env.example): common ecommerce events plus `generate_lead`, `sign_up`, `login` and `search`. To change it, set `TRACKED_EVENTS` in .env to a comma-separated list, which replaces the default, and rebuild as described below. An empty `TRACKED_EVENTS=` fails startup; omit it to use defaults. Other events are ignored. `page_view` is automatic and must not be listed.
 
 Vanilla reads events straight from `dataLayer`, not from your GTM tags. It also reads `gtag("event", …)` commands, except those with `send_to`, which are meant for one destination (plugins for Google Ads or Merchant Center send their own `page_view` and `view_item` this way). An event must already carry its final GA4 name and parameters there: if the site pushes `order_complete` and a GTM tag renames it to `purchase`, the regular property gets a purchase and Vanilla gets nothing. A working example:
 
@@ -258,7 +258,7 @@ With `AGENT_VERIFICATION=on`, /e and /d label verified operator evidence from
 Visitor Verdict. The default is off. Every eligible event gets vv_type/vv_detail,
 even with verification off and no browser detector: `unclassified` / `none|-|-|-|-|-`.
 They count toward the 25-parameter limit after automatic/ecommerce fields and before
-custom site parameters; the 16 KiB body trimmer preserves both labels while trimming items. This labels traffic; it does not itself
+custom site parameters; the 16 KiB body trimmer removes items first, then detail, then type if still oversized. This labels traffic; it does not itself
 withhold anything or change consent. **unverified ≠ human**.
 
 Only JavaScript-executing visitors normally reach verification. Obvious bot UAs,
@@ -325,7 +325,11 @@ agent_purpose, agent_claim, traffic_class, traffic_phase and traffic_agent names
 reserved and stripped from ordinary outgoing GA4 events. On the dedicated traffic_class event only, validated traffic_class/traffic_phase/traffic_agent are also forwarded beside vv_type/vv_detail. Priority within 25 parameters: GA4 automatic fields; ecommerce
 fields (transaction_id, value, currency, items, tax, shipping, coupon and the other
 ecommerce fields); vv_type; vv_detail; other site parameters. At the 16 KiB body
-limit, remove vv_detail first, then vv_type, then the last items, preserving revenue.
+limit, remove the last items first, then vv_detail, then vv_type as a last resort, preserving revenue.
+
+**Current installation reference (0.6.2 / verifier 0.8.2):** keep `FILTER_OBVIOUS_BOTS=off` unless deliberately enabling the legacy UA-based drop option. Startup warms 11 signature directories; compare `/health` with the bundled registry and allow HTTPS to all its directory URLs. The older version-specific examples below explain migrations, not current expected counts. Item trimming precedes detail and type trimming. Browser updates have three independent slots: final, agent and late suspicious; consent replay uses deduplication rather than a fourth slot.
+
+GA4-imported Ads conversions do not automatically carry custom parameters into Ads custom variables. For supported direct-tag/import paths see the [Ads recipe](https://github.com/Narrativva-Labs/visitor-verdict/blob/main/docs/ad-platform-recipes.md#google-ads-a-custom-variable-on-the-existing-conversion).
 
 ## Visitor Verdict browser class (optional)
 
@@ -340,9 +344,7 @@ final, agent; operators openai, anthropic (Visitor Verdict 1.1 and later, only w
 marker identified an in-browser agent). Unknown values are dropped in the browser and
 again on the server; phase only counts with a valid class, the operator only with
 declared_agent. `openai` comes from OpenAI's agent overlay (confirmed in the ChatGPT desktop app's Chrome
-plugin); `anthropic` only from older Claude in Chrome versions. The current extension
-(1.0.107, checked 22 November 2026) keeps its UI in a closed shadow root and is not
-detected, so those visits stay `human` unless other evidence exists.
+plugin); `anthropic` from legacy markers or the experimental Claude in Chrome 1.0.107 host-shape check (`dom_host`). The closed shadow content is not read. Host-shape matches are unverified and can have false positives; see the detector experiment.
 Vanilla also subscribes to the detector's traffic_class pushes. Vanilla 0.6.0 sends up to three lightweight
 updates per document: one `final` if the final class differs from the class on the first ordinary
 hit, or if final is not `human`; and one `agent` whenever the detector publishes that phase.
@@ -479,9 +481,9 @@ There is no version segment. Missing segments are `-`; unknown operator is `none
 | Segment | Values |
 |---|---|
 | operator | Registry operator ID (see capabilities) from verified evidence, else the browser page-marker operator (openai, anthropic) with declared_agent, or none; known operator retained within session together with the type that established it. A UA token or unverified Signature-Agent never names an operator |
-| verification | signature_valid, ip_match, signature_invalid, no_signature, none, or - without server evidence |
+| verification | signature_valid, ip_match, ip_mismatch, signature_invalid, no_signature, none, or - without server evidence |
 | purpose | user_directed, crawler, intermediary (verified signing infrastructure such as Browserbase; the agent itself is not identified), unknown, or - without server evidence |
-| claim | signature_agent, ua_token, none, or - without server evidence; dom_marker when the operator comes from a browser page marker; claims are untrusted |
+| claim | signature_agent, ua_token, none, or - without server evidence; dom_marker for a browser page marker or dom_host for experimental host-shape evidence; claims are untrusted |
 | browser_class | human, suspicious, automated, declared_agent, or - |
 | browser_phase | initial, final, agent (detector update after a page marker), or - |
 
@@ -540,11 +542,7 @@ No IP is retained in this state. State is cleared on server close/restart, and e
 or expiry starts fresh. Nothing waits for later evidence and no hit is backfilled.
 Missing labels after budget trimming or on historical hits are missing coverage.
 
-User agents matching bot/crawl/spider in the existing obvious-bot filter are dropped
-**before labelling and never reach GA4**. This includes many official crawler UAs and
-a full ChatGPT-User UA containing the openai.com/bot URL. The bare browser claim in
-the example above can pass. Missing data from that filter cannot be reconstructed
-from these labels.
+The obvious-bot drop filter is **off by default**: requests are labelled and forwarded. Only `FILTER_OBVIOUS_BOTS=on` enables legacy UA-based dropping **before labelling and verification**. Matching requests never reach GA4, even if they could otherwise supply verified evidence. Dropped data cannot be reconstructed from exported labels.
 
 ### Enable in five steps
 **Verifier 0.5.1:** optional local verdict evidence `header_mismatch` is a weak
@@ -560,10 +558,10 @@ Example detail: `kernel|signature_valid|intermediary|signature_agent|human|final
 No signed visitor requests have been captured locally for these three operators.
 All five directory authority-binding proofs verify in owner-supplied live fixtures;
 proofs do not cover the body, and runtime trust remains configured HTTPS URLs.
-Startup expects **nine directories**, six before this version. Add HTTPS egress to
+Historical verifier 0.5.0 expected nine directories; the current bundled 0.8.2 expects **11**. Use the current registry and health denominator, not historical counts. Add HTTPS egress to
 `www.kernel.sh`, `web-bot-auth.cloudflare-browser-rendering-085.workers.dev` and
 `cloudsurf.shopify.io`; each uses `/.well-known/http-message-signatures-directory`.
-One blocked directory can leave health at 8/9; no hits are held or excluded. Earlier
+In that historical nine-directory setup, one blocked directory could leave health at 8/9; no hits are held or excluded. Earlier
 5/6 examples describe version 0.4.1. Kernel keys are short-lived; cached expired keys
 are never accepted. Both fresh/stale cache and per-hit validity limits still apply.
 
@@ -582,7 +580,9 @@ are never accepted. Both fresh/stale cache and per-hit validity limits still app
 
 Allow outbound HTTPS for the bundled registry as needed:
 
-**Key directories, warmed at startup:**
+**Current 11 startup directory hosts (verifier 0.8.2):** `agent.bot.goog`, `api.manus.im`, `assistbot.duckduckgo.com`, `chatgpt.com`, `check-bot.middle.network`, `cloudsurf.shopify.io`, `muse.ai`, `user-bot.middle.network`, `web-bot-auth.cloudflare-browser-rendering-085.workers.dev`, `www.browserbase.com`, `www.kernel.sh`. Allow HTTPS to their `/.well-known/http-message-signatures-directory` paths.
+
+**Historical six-directory list (verifier 0.4.0), not the current egress checklist:**
 `assistbot.duckduckgo.com`, `chatgpt.com`, `agent.bot.goog`, `www.browserbase.com`, `api.manus.im`, `muse.ai`.
 
 **Upgrade from verifier 0.3.5:** 0.4.0 added provisional Meta Muse and raised startup
@@ -602,7 +602,7 @@ Browserbase uses the registry `intermediary` flag: its former `purposes` mapping
 `purposePolicies.browserbase` were removed in 0.4.0.
 
 **IP-list/SAIL hosts, loaded on matching claims:** `www.kimi.ai`, `index.commoncrawl.org`, `search.seznam.cz`, `searchadvisor.naver.com`, `search.developer.apple.com`, `www.bing.com`, `mistral.ai`, `duckduckgo.com`, `openai.com`, `developers.google.com`, `claude.com`, `www.perplexity.ai`.
-Many crawler claims are dropped by the bot filter before these feeds are needed.
+By default crawler claims are labelled and forwarded; only explicit legacy filtering can drop matching UAs before verification and labelling.
 No visitor values are appended to these URLs. Key directories load at startup;
 IP/SAIL feeds load as relevant claims arrive. Startup and misses never wait for egress.
 
@@ -702,7 +702,7 @@ hits and verified agents do not count.
 The 16 KiB trimmer removes items first. If an event still exceeds the budget without
 items, it removes `vv_detail`, then `vv_type`, as a last resort to preserve the conversion.
 
-Vanilla 0.3.0 bundles verifier 0.6.1. Verified platforms use `automation_verified`
+Current Vanilla 0.6.2 bundles verifier 0.8.2 (the platform-label migration began in 0.3.0). Verified platforms use `automation_verified`
 (rank 4.75); direct agents and crawlers remain rank 5. Older `agent_verified` labels
 with purpose `intermediary` retain the platform priority and echo compatibility.
 Schema v1 sends infrastructure as `type: agent_verified` with `purpose: intermediary`,
@@ -710,7 +710,7 @@ so cached Vanilla 0.2.0 scripts still read it. Internally and in GA4 the type re
 `automation_verified`. Its browser publication remains `declared_agent` with
 `server_intermediary` and the infrastructure operator. Current readers also accept
 the transitional `automation_verified` response type. Browser evidence now
-preserves `dom_host` versus `dom_marker` in vv_detail. The nine type counters include
+preserves `dom_host` versus `dom_marker` in vv_detail. The ten type counters include
 `automation_verified`. Poppy remains disabled in Vanilla. Replay and malformed proof
 are unverified evidence rather than spoofing; only definitive known-key crypto
 mismatch produces `bot_spoofed`. See vendor/README.md for pinned source and integrity.
@@ -775,11 +775,21 @@ cutover-gated `CASE`:
 ```sql
 -- Set cutover_suffix to the YYYYMMDD date when Vanilla 0.5.0 (verifier 0.8.0) went live.
 DECLARE cutover_suffix STRING DEFAULT '20261126';
+DECLARE start_suffix STRING DEFAULT '20261101';
+DECLARE end_suffix STRING DEFAULT '20261204';
 
+WITH raw AS (
+  SELECT _TABLE_SUFFIX AS table_suffix,
+    (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'vv_type' LIMIT 1) AS vv_type,
+    (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'vv_detail' LIMIT 1) AS vv_detail
+  FROM `project.analytics_PROPERTY_ID.events_*`
+  WHERE _TABLE_SUFFIX BETWEEN start_suffix AND end_suffix
+    AND REGEXP_CONTAINS(_TABLE_SUFFIX, r'^\d{8}$')
+)
 SELECT
   CASE
-    WHEN _TABLE_SUFFIX >= cutover_suffix THEN vv_type
     WHEN vv_type = 'pending' THEN 'unclassified'
+    WHEN table_suffix >= cutover_suffix THEN vv_type
     -- Pre-0.5.0 IP-verified fetchers logged agent_verified with ip_match|user_directed.
     -- OpenAI, Perplexity, Mistral and Kimi only had fetcher tokens on IP lists;
     -- Anthropic (Claude-User vs Claude-Agent) and Google (user-triggered fetchers vs Google-Agent)
@@ -794,10 +804,10 @@ SELECT
     -- stay agent_unverified (historical vv_detail does not store the raw UA token string).
     WHEN vv_type = 'agent_unverified'
       AND SPLIT(vv_detail, '|')[SAFE_OFFSET(3)] = 'ua_token'
-      AND SPLIT(vv_detail, '|')[SAFE_OFFSET(4)] != 'declared_agent'
+      AND COALESCE(SPLIT(vv_detail, '|')[SAFE_OFFSET(4)], '-') != 'declared_agent'
       THEN 'crawler_unverified'
     ELSE vv_type
   END AS vv_type_normalized,
   vv_detail
-FROM `project.analytics_PROPERTY_ID.events_*`;
+FROM raw;
 ```

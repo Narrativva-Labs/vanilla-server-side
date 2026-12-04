@@ -206,9 +206,7 @@ verified identity that operator appears in vv_detail with claim `dom_marker`, fo
 `agent_unverified`: a marker is observed, not verified. A verified signature or IP match
 always supplies the operator, also when a marker names another one.
 `openai` comes from OpenAI's agent overlay (confirmed in the ChatGPT desktop app's Chrome
-plugin); `anthropic` only from older Claude in Chrome versions. The current extension
-(1.0.107, checked 22 November 2026) keeps its UI in a closed shadow root and is not
-detected, so those visits stay `human` unless other evidence exists.
+plugin); `anthropic` from legacy markers or the experimental Claude in Chrome 1.0.107 host-shape check (`dom_host`). The closed shadow content is not read. Host-shape matches are unverified and can have false positives; see the detector experiment.
 A marker that appears later has its own agent update slot, even after a final update.
 Update the collector before the tracker ([order](INSTALL.md#updates-and-maintenance)).
 The [complete dictionary](INSTALL.md#analyst-value-dictionary) explains every segment,
@@ -418,7 +416,7 @@ hits and verified agents do not count.
 The 16 KiB trimmer removes items first. If an event still exceeds the budget without
 items, it removes `vv_detail`, then `vv_type`, as a last resort to preserve the conversion.
 
-Vanilla 0.3.0 bundles verifier 0.6.1. Verified platforms use `automation_verified`
+Current Vanilla 0.6.2 bundles verifier 0.8.2 (the platform-label migration began in 0.3.0). Verified platforms use `automation_verified`
 (rank 4.75); direct agents and crawlers remain rank 5. Older `agent_verified` labels
 with purpose `intermediary` retain the platform priority and echo compatibility.
 Schema v1 sends infrastructure as `type: agent_verified` with `purpose: intermediary`,
@@ -426,7 +424,7 @@ so cached Vanilla 0.2.0 scripts still read it. Internally and in GA4 the type re
 `automation_verified`. Its browser publication remains `declared_agent` with
 `server_intermediary` and the infrastructure operator. Current readers also accept
 the transitional `automation_verified` response type. Browser evidence now
-preserves `dom_host` versus `dom_marker` in vv_detail. The nine type counters include
+preserves `dom_host` versus `dom_marker` in vv_detail. The ten type counters include
 `automation_verified`. Poppy remains disabled in Vanilla. Replay and malformed proof
 are unverified evidence rather than spoofing; only definitive known-key crypto
 mismatch produces `bot_spoofed`. See vendor/README.md for pinned source and integrity.

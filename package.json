@@ -1,6 +1,6 @@
 {
   "name": "vanilla-server-side",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "private": true,
   "description": "Independent, self-hosted parallel web analytics",
   "license": "MIT",

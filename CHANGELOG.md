@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.2 — 2026-12-04
+
+- Clear sticky `traffic_replay` on B7 agent publications so a previous consent/late final is not attached to an echo; add regression coverage for both replay values.
+- Correct historical BigQuery migration extraction, scan bounds and cutover handling; consolidate current installation guidance.
+
 ## 0.6.1 — 2026-12-04
 
 - Bundle `visitor-verdict-server` 0.8.2 (see `vendor/README.md` for SHA-512). Registry additions since 0.8.0: APIs-Google as an IP-only Google fetcher (0.8.1), Keenable, Sofya (crawler feed plus `Sofya-User` user-directed feed) and two MiddleNetwork Web Bot Auth identities (`user-bot` user-directed, `check-bot` crawler). Directory count is now 11.

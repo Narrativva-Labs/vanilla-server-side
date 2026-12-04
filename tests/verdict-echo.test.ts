@@ -46,6 +46,7 @@ it("publishes once, preserving detector and its version, without a forwarding lo
       traffic_agent: "openai",
       traffic_agent_claim: "server_signature",
       traffic_version: "1.4.0",
+      traffic_replay: undefined,
       traffic_score: undefined,
       traffic_signals: undefined,
       traffic_source: "vanilla",
@@ -424,4 +425,18 @@ it("an event response arriving after revoke and regrant cannot persist or publis
   expect(
     p.host.dataLayer.filter((x) => (x as Record<string, unknown>).traffic_source === "vanilla"),
   ).toHaveLength(0);
+});
+
+it.each(["late", "consent"])("clears sticky %s replay on an agent echo", async (replay) => {
+  const h = host();
+  const model: Record<string, unknown> = { traffic_phase: "final", traffic_replay: replay };
+  h.dataLayer.push = (...items: unknown[]) => {
+    for (const item of items) Object.assign(model, item);
+    return Array.prototype.push.apply(h.dataLayer, items);
+  };
+  await createVerdictEcho(h)(response());
+  expect(Object.hasOwn(h.dataLayer[0] as object, "traffic_replay")).toBe(true);
+  expect(model.traffic_phase).toBe("agent");
+  expect(model.traffic_replay).toBeUndefined();
+  expect(model.traffic_agent_claim).toBe("server_signature");
 });
