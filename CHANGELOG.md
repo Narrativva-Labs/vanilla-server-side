@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.1 — 2026-12-04
+
+- Bundle `visitor-verdict-server` 0.8.2 (see `vendor/README.md` for SHA-512). Registry additions since 0.8.0: APIs-Google as an IP-only Google fetcher (0.8.1), Keenable, Sofya (crawler feed plus `Sofya-User` user-directed feed) and two MiddleNetwork Web Bot Auth identities (`user-bot` user-directed, `check-bot` crawler). Directory count is now 11.
+- Add `keenable`, `sofya` and `middlenetwork` to the B7 verdict-echo operator list, kept equal to the library registry.
+- No `vv_type` taxonomy change, no .env changes.
+
 ## 0.6.0 — 2026-11-26
 
 - Support Visitor Verdict 1.6.0 late human → suspicious escalation once per document, independently of the original final update, across consent waiting and denied ping queues. Consent replays remain deduplicated.

@@ -280,7 +280,7 @@ The [field observations](https://github.com/Narrativva-Labs/visitor-verdict/blob
 include five badge runs across personal and business accounts, an unsigned masked-headless
 negative control and two unsigned Grok runs; these are separate samples.
 
-The bundled verifier is 0.8.0 (see [CHANGELOG.md](CHANGELOG.md) for the 0.5.0 taxonomy changes
+The bundled verifier is 0.8.2 (see [CHANGELOG.md](CHANGELOG.md) for the 0.5.0 taxonomy changes
 and [vendor/README.md](vendor/README.md) for integrity). Upgrading from 0.3.5 adds provisional Meta Muse at
 muse.ai: allow outbound HTTPS for its key directory; startup health now expects nine
 directories (six before 0.5.0). A blocked Muse fetch can leave 8/9 loaded and a failed

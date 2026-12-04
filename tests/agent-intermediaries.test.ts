@@ -22,7 +22,7 @@ for (const name of ["kernel", "cloudflare_browser_run", "shopify_cloudsurf"]) {
     const fetcher = vi.fn(async (_url: string) => Response.json({ keys: [jwk] }));
     const labeller = createAgentLabeller("tracker.example", { fetcher, now: () => clock });
     try {
-      await vi.waitFor(() => expect(labeller.status().directoriesLoaded).toBe("9/9"));
+      await vi.waitFor(() => expect(labeller.status().directoriesLoaded).toBe("11/11"));
       expect(fetcher.mock.calls.some(([url]) => url === operator.directoryUrl)).toBe(true);
       const request = {
         method: "GET",

@@ -26,7 +26,7 @@ function host() {
   };
 }
 it("keeps wire operators equal to the library registry", () => {
-  expect(verdictOperators).toEqual(defaultRegistry.map((x) => x.operator));
+  expect(verdictOperators).toEqual([...new Set(defaultRegistry.map((x) => x.operator))]);
 });
 it("publishes once, preserving detector and its version, without a forwarding loop", async () => {
   const h = {
