@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.3 — 2026-12-06
+
+- Bundle `visitor-verdict-server` 0.9.0 (see `vendor/README.md`): post-quantum Web Bot Auth. ML-DSA-44 directory keys (`kty: AKP`, RFC 9964 thumbprints) and 2420-byte signatures verify natively on Node 26 (the Docker image); dual Ed25519 + ML-DSA-44 signatures verify through either. New indeterminate reason `alg_key_mismatch` (declared `alg` disagrees with the key) never yields `bot_spoofed`.
+- Registry, operator list and `vv_type` taxonomy unchanged; no .env changes.
+
 ## 0.6.2 — 2026-12-04
 
 - Clear sticky `traffic_replay` on B7 agent publications so a previous consent/late final is not attached to an echo; add regression coverage for both replay values.

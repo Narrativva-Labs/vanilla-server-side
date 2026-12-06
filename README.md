@@ -278,7 +278,7 @@ The [field observations](https://github.com/Narrativva-Labs/visitor-verdict/blob
 include five badge runs across personal and business accounts, an unsigned masked-headless
 negative control and two unsigned Grok runs; these are separate samples.
 
-The bundled verifier is 0.8.2 (see [CHANGELOG.md](CHANGELOG.md) for the 0.5.0 taxonomy changes
+The bundled verifier is 0.9.0 (see [CHANGELOG.md](CHANGELOG.md) for the 0.5.0 taxonomy changes
 and [vendor/README.md](vendor/README.md) for integrity). Upgrading from 0.3.5 adds provisional Meta Muse at
 muse.ai: allow outbound HTTPS for its key directory; startup health now expects nine
 directories (six before 0.5.0). A blocked Muse fetch can leave 8/9 loaded and a failed
@@ -416,7 +416,7 @@ hits and verified agents do not count.
 The 16 KiB trimmer removes items first. If an event still exceeds the budget without
 items, it removes `vv_detail`, then `vv_type`, as a last resort to preserve the conversion.
 
-Current Vanilla 0.6.2 bundles verifier 0.8.2 (the platform-label migration began in 0.3.0). Verified platforms use `automation_verified`
+Current Vanilla 0.6.3 bundles verifier 0.9.0 (the platform-label migration began in 0.3.0). Verified platforms use `automation_verified`
 (rank 4.75); direct agents and crawlers remain rank 5. Older `agent_verified` labels
 with purpose `intermediary` retain the platform priority and echo compatibility.
 Schema v1 sends infrastructure as `type: agent_verified` with `purpose: intermediary`,

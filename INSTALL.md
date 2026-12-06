@@ -278,7 +278,7 @@ only the operator; purpose comes from the claimed UA token selecting the feed
 and its purpose mapping. It does not independently verify that product role.
 
 
-Capabilities below describe the bundled 0.8.2 registry, before
+Capabilities below describe the bundled 0.9.0 registry, before
 Vanilla's filter and cache requirements. Reverse DNS is off in Vanilla.
 A published IP match is network evidence, not cryptographic request authentication.
 
@@ -327,7 +327,7 @@ fields (transaction_id, value, currency, items, tax, shipping, coupon and the ot
 ecommerce fields); vv_type; vv_detail; other site parameters. At the 16 KiB body
 limit, remove the last items first, then vv_detail, then vv_type as a last resort, preserving revenue.
 
-**Current installation reference (0.6.2 / verifier 0.8.2):** keep `FILTER_OBVIOUS_BOTS=off` unless deliberately enabling the legacy UA-based drop option. Startup warms 11 signature directories; compare `/health` with the bundled registry and allow HTTPS to all its directory URLs. The older version-specific examples below explain migrations, not current expected counts. Item trimming precedes detail and type trimming. Browser updates have three independent slots: final, agent and late suspicious; consent replay uses deduplication rather than a fourth slot.
+**Current installation reference (0.6.3 / verifier 0.9.0):** keep `FILTER_OBVIOUS_BOTS=off` unless deliberately enabling the legacy UA-based drop option. Startup warms 11 signature directories; compare `/health` with the bundled registry and allow HTTPS to all its directory URLs. The older version-specific examples below explain migrations, not current expected counts. Item trimming precedes detail and type trimming. Browser updates have three independent slots: final, agent and late suspicious; consent replay uses deduplication rather than a fourth slot.
 
 GA4-imported Ads conversions do not automatically carry custom parameters into Ads custom variables. For supported direct-tag/import paths see the [Ads recipe](https://github.com/Narrativva-Labs/visitor-verdict/blob/main/docs/ad-platform-recipes.md#google-ads-a-custom-variable-on-the-existing-conversion).
 
@@ -558,7 +558,7 @@ Example detail: `kernel|signature_valid|intermediary|signature_agent|human|final
 No signed visitor requests have been captured locally for these three operators.
 All five directory authority-binding proofs verify in owner-supplied live fixtures;
 proofs do not cover the body, and runtime trust remains configured HTTPS URLs.
-Historical verifier 0.5.0 expected nine directories; the current bundled 0.8.2 expects **11**. Use the current registry and health denominator, not historical counts. Add HTTPS egress to
+Historical verifier 0.5.0 expected nine directories; the current bundled 0.9.0 expects **11**. Use the current registry and health denominator, not historical counts. Add HTTPS egress to
 `www.kernel.sh`, `web-bot-auth.cloudflare-browser-rendering-085.workers.dev` and
 `cloudsurf.shopify.io`; each uses `/.well-known/http-message-signatures-directory`.
 In that historical nine-directory setup, one blocked directory could leave health at 8/9; no hits are held or excluded. Earlier
@@ -580,7 +580,7 @@ are never accepted. Both fresh/stale cache and per-hit validity limits still app
 
 Allow outbound HTTPS for the bundled registry as needed:
 
-**Current 11 startup directory hosts (verifier 0.8.2):** `agent.bot.goog`, `api.manus.im`, `assistbot.duckduckgo.com`, `chatgpt.com`, `check-bot.middle.network`, `cloudsurf.shopify.io`, `muse.ai`, `user-bot.middle.network`, `web-bot-auth.cloudflare-browser-rendering-085.workers.dev`, `www.browserbase.com`, `www.kernel.sh`. Allow HTTPS to their `/.well-known/http-message-signatures-directory` paths.
+**Current 11 startup directory hosts (verifier 0.9.0):** `agent.bot.goog`, `api.manus.im`, `assistbot.duckduckgo.com`, `chatgpt.com`, `check-bot.middle.network`, `cloudsurf.shopify.io`, `muse.ai`, `user-bot.middle.network`, `web-bot-auth.cloudflare-browser-rendering-085.workers.dev`, `www.browserbase.com`, `www.kernel.sh`. Allow HTTPS to their `/.well-known/http-message-signatures-directory` paths.
 
 **Historical six-directory list (verifier 0.4.0), not the current egress checklist:**
 `assistbot.duckduckgo.com`, `chatgpt.com`, `agent.bot.goog`, `www.browserbase.com`, `api.manus.im`, `muse.ai`.
@@ -702,7 +702,7 @@ hits and verified agents do not count.
 The 16 KiB trimmer removes items first. If an event still exceeds the budget without
 items, it removes `vv_detail`, then `vv_type`, as a last resort to preserve the conversion.
 
-Current Vanilla 0.6.2 bundles verifier 0.8.2 (the platform-label migration began in 0.3.0). Verified platforms use `automation_verified`
+Current Vanilla 0.6.3 bundles verifier 0.9.0 (the platform-label migration began in 0.3.0). Verified platforms use `automation_verified`
 (rank 4.75); direct agents and crawlers remain rank 5. Older `agent_verified` labels
 with purpose `intermediary` retain the platform priority and echo compatibility.
 Schema v1 sends infrastructure as `type: agent_verified` with `purpose: intermediary`,
