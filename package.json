@@ -24,7 +24,7 @@
     "visitor-verdict-server": "file:vendor/visitor-verdict-server-0.9.0.tgz"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^22.0.0",
     "esbuild": "^0.28.2",
     "prettier": "^3.10.1",
