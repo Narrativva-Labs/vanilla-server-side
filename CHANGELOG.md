@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.4 — 2026-12-16
+
+- Add optional Poppy 1.0 signed-out browser join, with bound one-time forms, verified Session authorization and 24-hour browser cookies. Disabled by default.
+- Carry verified operator labels onto tracker hits; valid direct signatures retain precedence. Add bounded in-memory stores, redacted field-test logs and health counters.
+- Bundle `visitor-verdict-server` 0.9.1 for exact company audience verification across a separate tracker origin.
+
 ## 0.6.3 — 2026-12-06
 
 - Bundle `visitor-verdict-server` 0.9.0 (see `vendor/README.md`): post-quantum Web Bot Auth. ML-DSA-44 directory keys (`kty: AKP`, RFC 9964 thumbprints) and 2420-byte signatures verify natively on Node 26 (the Docker image); dual Ed25519 + ML-DSA-44 signatures verify through either. New indeterminate reason `alg_key_mismatch` (declared `alg` disagrees with the key) never yields `bot_spoofed`.

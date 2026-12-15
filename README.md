@@ -489,3 +489,12 @@ taxonomy:
 - **`crawler_unverified`** (session rank 3) separates unverified crawler and fetcher UA claims (including `meta-externalagent` and uncertain IP mismatches on crawler/fetcher tokens) from **`agent_unverified`** (unverified agent tokens, unmapped tokens such as `Blueno`, unverified WBA signatures, and browser `declared_agent` markers).
 - **B7 Verdict Echo compatibility:** wire schema v1 continues to send `type: "crawler_verified", purpose: "crawler"` for IP-verified fetchers so cached Vanilla 0.2.0 scripts keep accepting responses without error and never publish fetchers to `dataLayer`, while GA4 `vv_detail` retains `user_directed`. Unverified types (`unclassified`, `crawler_unverified`, `agent_unverified`) never emit an echo.
 - **`/health` counters:** `agentVerification.counters.{events,pings}.byType` reports all 10 `vv_type` values (`unclassified` and `crawler_unverified` replace `pending`).
+
+### Poppy browser join
+
+Optional Poppy 1.0 signed-out browser sessions let a personal agent join its browser
+on the tracker host. Enable `POPPY_JOIN=on`, set `POPPY_COMPANY_ORIGIN` to the
+website's HTTPS origin and `POPPY_ENDPOINT_ORIGIN` to the public tracker HTTPS
+origin. `COOKIE_DOMAIN` must cover both hosts. Publish the join endpoint in the
+website's `/.well-known/poppy.json`. See [Poppy browser join](docs/poppy-browser-join.md)
+for configuration, discovery, cookies, logs and deployment checks.

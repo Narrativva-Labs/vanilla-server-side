@@ -9,7 +9,9 @@ import type { FastifyRequest } from "fastify";
 
 export type AgentFields = AgentVerdict & { obviousBot?: boolean; proofExpiresAt?: number };
 // Test dependencies are supplied in code, never from the environment or a request.
-export type AgentVerifierOptions = Pick<VerifierOptions, "fetcher" | "now" | "flagSpoofedClaims">;
+export type AgentVerifierOptions = Partial<
+  Pick<VerifierOptions, "fetcher" | "now" | "flagSpoofedClaims" | "registry">
+>;
 // Key directories and IP lists load in the background; a slow operator endpoint (about 0.9 s
 // from a European VPS for chatgpt.com) must not be aborted by the per-hit deadline.
 const FETCH_TIMEOUT_MS = 3000;
@@ -31,7 +33,7 @@ export function createAgentLabeller(host: string | undefined, options: AgentVeri
   const nonceStore = new MemoryNonceStore(10000, now, 2500);
   const verifier = createVerifier({
     ...options,
-    registry: defaultRegistry,
+    registry: options.registry ?? defaultRegistry,
     now,
     nonceStore,
     // ChatGPT agent signatures observed at exactly 3600 s (2026-11-20); keep headroom.
@@ -99,4 +101,33 @@ export function createAgentLabeller(host: string | undefined, options: AgentVeri
     };
   };
   return { label, close, status };
+}
+
+/** Join authorization performs network verification, using only the configured public origin. */
+export function createPoppyVerifier(
+  origin: string,
+  audience: string,
+  options: AgentVerifierOptions,
+) {
+  const poppy = { enabled: true, audience };
+  const verifier = createVerifier({
+    ...options,
+    registry: options.registry ?? defaultRegistry,
+    authorities: [new URL(origin).host],
+    poppy,
+    reverseDns: { enabled: false },
+    fetchTimeoutMs: FETCH_TIMEOUT_MS,
+  });
+  return {
+    verify: (req: FastifyRequest) =>
+      verifier.verify({
+        method: req.method,
+        host: new URL(origin).host,
+        target: req.url,
+        headers: req.raw.rawHeaders,
+        clientIp: req.ip,
+        ipTrusted: true,
+      }),
+    close: () => verifier.close(),
+  };
 }

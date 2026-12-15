@@ -1,3 +1,4 @@
+import { registerPoppyJoin, type PoppyConfig } from "./poppy-join.js";
 import { retryFingerprint } from "./retry-fingerprint.js";
 import { validateTrustProxy } from "./config.js";
 import { createHash, timingSafeEqual } from "node:crypto";
@@ -32,7 +33,8 @@ export function remember<T>(map: Map<string, T>, key: string, value: T, limit = 
 }
 export function createApp(
   config: Destination &
-    CookieConfig & {
+    CookieConfig &
+    PoppyConfig & {
       filterObviousBots?: boolean;
       allowedEvents?: string[];
       deniedPings?: boolean;
@@ -68,6 +70,7 @@ export function createApp(
     bodyLimit: 64 * 1024,
     requestTimeout: 10000,
   });
+  const poppy = registerPoppyJoin(app, config, verifierOptions);
   const labeller = config.agentVerification
     ? createAgentLabeller(config.trackerHost, {
         ...verifierOptions,
@@ -76,7 +79,10 @@ export function createApp(
     : undefined;
   const label = labeller?.label;
   const classify = async (req: Parameters<NonNullable<typeof label>>[0]) => {
-    const verdict = await label?.(req);
+    const direct = await label?.(req);
+    const joined = poppy.label(req);
+    const verdict =
+      direct?.verification === "signature_valid" && direct.verified ? direct : (joined ?? direct);
     if (!isObviousBot(req.headers["user-agent"])) return verdict;
     return {
       verification: "none",
@@ -187,6 +193,7 @@ export function createApp(
       google: status,
       ...(authorized
         ? {
+            poppy: poppy.counters,
             agentVerification: {
               ...(labeller?.status() ?? {
                 enabled: false,
@@ -212,6 +219,7 @@ export function createApp(
       );
   });
   app.addHook("onRequest", async (req, reply) => {
+    if (req.url.split("?")[0]?.startsWith("/poppy/")) return;
     if (req.method === "OPTIONS" && req.headers.origin === config.siteOrigin) {
       return reply
         .header("Access-Control-Allow-Origin", config.siteOrigin)

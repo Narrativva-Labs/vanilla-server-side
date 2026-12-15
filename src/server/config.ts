@@ -1,6 +1,30 @@
 import { isIP } from "node:net";
 import { DEFAULT_EVENTS } from "../shared/settings.js";
 export function configFromEnv(env = process.env) {
+  const poppyJoin = env.POPPY_JOIN ?? "off";
+  if (!["on", "off"].includes(poppyJoin)) throw new Error("POPPY_JOIN must be on or off");
+  const httpsOrigin = (name: string) => {
+    const value = env[name];
+    if (!value) throw new Error(`Set ${name}`);
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.origin !== value)
+      throw new Error(`${name} must be an HTTPS origin without a trailing slash`);
+    return value;
+  };
+  const poppyCompanyOrigin = poppyJoin === "on" ? httpsOrigin("POPPY_COMPANY_ORIGIN") : undefined;
+  const poppyEndpointOrigin = poppyJoin === "on" ? httpsOrigin("POPPY_ENDPOINT_ORIGIN") : undefined;
+  const poppyReturnUrl =
+    poppyJoin === "on" ? (env.POPPY_RETURN_URL ?? poppyCompanyOrigin + "/") : undefined;
+  if (poppyReturnUrl) {
+    const url = new URL(poppyReturnUrl);
+    if (
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      url.origin !== poppyCompanyOrigin
+    )
+      throw new Error("POPPY_RETURN_URL must be on POPPY_COMPANY_ORIGIN");
+  }
   const siteOrigin = new URL(env.SITE_ORIGIN ?? "http://localhost:3000").origin;
   const measurementId = env.GA4_MEASUREMENT_ID ?? "";
   if (env.GA4_API_SECRET) console.warn("GA4_API_SECRET is ignored; all events use /g/collect");
@@ -51,6 +75,16 @@ export function configFromEnv(env = process.env) {
     throw new Error("COOKIE_SECRET must contain at least 32 characters");
   const cookieDomain = env.COOKIE_DOMAIN || new URL(siteOrigin).hostname.replace(/^www\./, "");
   if (!/^[a-z0-9.-]+$/i.test(cookieDomain)) throw new Error("Invalid COOKIE_DOMAIN");
+  if (poppyJoin === "on") {
+    const domain = cookieDomain.toLowerCase().replace(/^\./, "");
+    for (const origin of [poppyCompanyOrigin!, poppyEndpointOrigin!]) {
+      const host = new URL(origin).hostname.toLowerCase();
+      if (host !== domain && !host.endsWith("." + domain))
+        throw new Error(
+          "COOKIE_DOMAIN must cover both POPPY_COMPANY_ORIGIN and POPPY_ENDPOINT_ORIGIN hosts",
+        );
+    }
+  }
   const allowedEvents = (env.TRACKED_EVENTS ?? DEFAULT_EVENTS)
     .split(",")
     .map((s) => s.trim())
@@ -69,6 +103,10 @@ export function configFromEnv(env = process.env) {
     .map((s) => s.trim())
     .filter(Boolean);
   return {
+    poppyJoin: poppyJoin === "on",
+    poppyCompanyOrigin,
+    poppyEndpointOrigin,
+    poppyReturnUrl,
     filterObviousBots: filterObviousBots === "on",
     keepQueryParams,
     region: region as "eu" | undefined,

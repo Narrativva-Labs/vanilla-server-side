@@ -23,6 +23,7 @@ export function retryFingerprint(
   req: Pick<FastifyRequest, "headers" | "ip" | "method" | "url">,
 ) {
   const names = new Set(["user-agent"]);
+  if (req.headers.cookie?.includes("vanilla_poppy=")) names.add("cookie");
   for (const name of Object.keys(req.headers)) if (name.startsWith("signature")) names.add(name);
   // A changed covered header must miss the cache even if normally volatile (e.g. a signed cookie).
   const input = req.headers["signature-input"];
