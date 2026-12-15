@@ -103,6 +103,26 @@ export function createAgentLabeller(host: string | undefined, options: AgentVeri
   return { label, close, status };
 }
 
+/**
+ * Poppy requires an injected transport. Only HTTPS requests to the hosts of the registry's pinned
+ * Poppy client metadata and JWKS URLs are allowed; request claims cannot add destinations, and the
+ * library already asks for manual redirects.
+ */
+export function poppyFetcher(
+  registry: NonNullable<AgentVerifierOptions["registry"]>,
+): NonNullable<VerifierOptions["fetcher"]> {
+  const hosts = new Set<string>();
+  for (const entry of registry)
+    for (const url of [entry.poppyClientId, entry.poppyJwksUri])
+      if (url) hosts.add(new URL(url).host);
+  return (url, init) => {
+    const target = new URL(url);
+    if (target.protocol !== "https:" || !hosts.has(target.host))
+      return Promise.reject(new Error("Poppy fetch destination not allowed"));
+    return fetch(target, { ...init, redirect: "manual" });
+  };
+}
+
 /** Join authorization performs network verification, using only the configured public origin. */
 export function createPoppyVerifier(
   origin: string,
@@ -110,9 +130,11 @@ export function createPoppyVerifier(
   options: AgentVerifierOptions,
 ) {
   const poppy = { enabled: true, audience };
+  const registry = options.registry ?? defaultRegistry;
   const verifier = createVerifier({
     ...options,
-    registry: options.registry ?? defaultRegistry,
+    fetcher: options.fetcher ?? poppyFetcher(registry),
+    registry,
     authorities: [new URL(origin).host],
     poppy,
     reverseDns: { enabled: false },
