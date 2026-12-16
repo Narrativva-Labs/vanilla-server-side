@@ -91,6 +91,7 @@ if (script && !win.__vanillaGA) {
   const tracker = createTracker(
     new URL("./e", script.src).href,
     {
+      poppyJoin: script.dataset.poppyJoin === "on",
       keepQueryParams: (script.dataset.keepQueryParams ?? "").split(",").filter(Boolean),
       title: () => document.title,
       device: () => ({

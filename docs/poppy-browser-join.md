@@ -55,7 +55,7 @@ Later tracker hits carrying a live session cookie receive `agent_verified` with
 `signature_valid`, claim `poppy_session`, and the verified operator. A valid direct
 Web Bot Auth proof on that hit has precedence. Unknown or expired cookies are
 silently ignored. The normal label memory rules still apply. No Session identifiers or cookies
-is forwarded to the analytics destination.
+are forwarded to the analytics destination.
 
 Authorization errors use JSON: `version_unsupported` (400), `invalid_session`
 (400), `invalid_request` (400). Because this tracker has no OAuth issuer, any
@@ -68,12 +68,42 @@ bodies also return HTML 400 with `Cache-Control: no-store`. A body that cannot b
 parsed cannot identify a code to consume, so discard that form and start again.
 Rate limits or full stores return 429.
 
-Code and session stores are process-local, capped at 10,000 entries each. Expired
-entries are swept every minute and on store operations. Restarting loses all
-joins. Multiple replicas require affinity for the full flow and later tracker
-hits. Sessions expire after 24 hours; their cookie is a bearer credential and
-should be scoped to the narrowest shared domain. There is no persistence or
-account authorization.
+The served `s.js` prepends `document.currentScript.dataset.poppyJoin="on";`
+only when `POPPY_JOIN=on`. The client reads this flag and sends `/d` with
+`credentials: "include"`; off retains `credentials: "omit"` and emits no flag.
+The client never reads the HttpOnly Poppy cookie. CORS already allows credentials
+with the exact configured `SITE_ORIGIN`, including preflight; other origins are refused.
+The website and tracker must be same-site for the SameSite=Lax cookie to reach pings.
+
+With join enabled, `/d` (pings without consent) discards every cookie except
+`vanilla_poppy` before processing, including before direct verification. Other
+cookies never supply identity, client IDs, session stitching, fingerprints or log
+fields. Denied ping client/page IDs remain page-local; Google receives only the
+operator label, never the Poppy cookie ID, Session ID or Session hash. `/d` never
+sets cookies. Consent withdrawal (`/p`) is unchanged in both modes: it cancels
+pending deliveries and clears the analytics cookie, and it does not read or touch
+`vanilla_poppy`. With join off, `/d` continues to omit credentials. Full events still require analytics
+consent; no signal at all still sends nothing.
+
+Codes remain in memory. Both stores are capped at 10,000 entries. Sessions expire
+24 hours after join; the cookie is a bearer credential and should cover only the
+necessary shared domain. Every successful join retains SHA-256 of the verified
+Session `sid` for diagnostics, so repeated joins of one Session can be compared.
+
+If the tracker has a writable `/data` directory, sessions are saved atomically to
+`/data/poppy-sessions.json` (mode 0600). Its keys are SHA-256 cookie ID digests;
+values contain only `operator`, `sid-hash` and `expires`. Raw cookie IDs and raw
+Session IDs are never stored. Startup loads at most 10,000 valid live sessions
+and removes expired entries. Successful joins await the file write. Write failures
+warn and retain the current sessions in memory. Codes are never persisted.
+
+The supplied Compose file mounts `/data` **only in Caddy**, not in the tracker.
+The tracker image has no writable data directory there, so the default deployment
+stays in memory and loses sessions on restart. To enable persistence, mount a
+persistent directory at `/data` in the tracker service and make it writable by
+its `node` user (UID 1000). Do not share Caddy's certificate volume. Multiple
+replicas still need affinity or an external shared store; this file supports
+one tracker process. Without a writable directory, there are no session file writes.
 
 When enabled, every request beneath `/poppy/`, including unsupported methods and paths, writes
 one stdout line starting with `poppy ` followed by JSON. It contains time, method,
@@ -84,6 +114,11 @@ only. Never log request bodies, response bodies, full tokens, codes or cookies i
 a reverse proxy. These logs still contain personal metadata; set retention for
 the field test accordingly. Existing `/health` token protection also protects
 `poppy` counters: joinPages, authorizeRequests, authorizeVerified,
-authorizeRejected by error, joins, sessionHits.
+authorizeRejected by error, joins, sessionHits, sessionUnknown (cookie present,
+id absent from the live store), and sessionHitsByRoute with events (`/e`) and
+pings (`/d`). Successful joins and Poppy-labelled tracker requests log
+`sid-hash` and operator. Each labelled request writes one `poppy` JSON line with
+route and status; its IP is truncated to /24 or /48. These hashes are local
+diagnostics and are not part of the analytics payload.
 
 See [RUN.md](../RUN.md) for local and deployed validation.

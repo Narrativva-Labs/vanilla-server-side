@@ -1,3 +1,4 @@
+import { createPoppySessions, type PoppySession } from "./poppy-sessions.js";
 import { createHash, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
 import type { FastifyInstance, FastifyRequest } from "fastify";
@@ -15,6 +16,8 @@ export interface PoppyConfig {
   poppyEndpointOrigin?: string;
   poppyReturnUrl?: string;
   cookieDomain?: string;
+  /** Optional in-code override for the container data directory. */
+  poppyDataDir?: string;
 }
 const hash = (value: string, length: number) =>
   createHash("sha256").update(value).digest("hex").slice(0, length);
@@ -57,7 +60,7 @@ function claims(req: FastifyRequest): Record<string, unknown> | undefined {
       if (typeof p[key] === "string" || typeof p[key] === "number") result[key] = p[key];
     if (typeof p.jti === "string") result.jtiHash = hash(p.jti, 12);
     // Session identifiers are pseudonymous secrets; retain only a digest.
-    if (typeof p.sid === "string") result["sid-hash"] = hash(p.sid, 12);
+    if (typeof p.sid === "string") result["sid-hash"] = hash(p.sid, 64);
     return result;
   } catch {
     return;
@@ -76,30 +79,49 @@ export function registerPoppyJoin(
     authorizeRejected: {} as Record<string, number>,
     joins: 0,
     sessionHits: 0,
+    sessionUnknown: 0,
+    sessionHitsByRoute: { events: 0, pings: 0 },
   };
-  type Session = { operator: string; verifiedAt: number; iss: string; expires: number };
+  type Session = PoppySession;
   type Code = {
     binding: string;
     expires: number;
     authorized?: { session: Session; verdict: AgentFields };
   };
   const codes = new Map<string, Code>();
-  const sessions = new Map<string, Session>();
+  const store = config.poppyJoin ? createPoppySessions(config.poppyDataDir) : undefined;
+  const sessions = store?.sessions ?? new Map<string, Session>();
+  const labelled = new WeakMap<FastifyRequest, Session>();
   const diagnostics = new WeakMap<FastifyRequest, Record<string, unknown>>();
   const sweep = () => {
-    for (const store of [codes, sessions])
-      for (const [key, entry] of store) if (entry.expires <= Date.now()) store.delete(key);
+    for (const [key, entry] of codes) if (entry.expires <= Date.now()) codes.delete(key);
+    let changed = false;
+    for (const [key, entry] of sessions)
+      if (entry.expires <= Date.now()) {
+        sessions.delete(key);
+        changed = true;
+      }
+    if (changed) void store?.save();
   };
   const label = (req: FastifyRequest): AgentFields | undefined => {
     if (!config.poppyJoin) return;
     const id = cookie(req, "vanilla_poppy");
-    const session = id ? sessions.get(id) : undefined;
-    if (!session) return;
+    if (id === undefined) return;
+    const idHash = hash(id, 64);
+    const session = sessions.get(idHash);
+    if (!session) {
+      counters.sessionUnknown++;
+      return;
+    }
     if (session.expires <= Date.now()) {
-      sessions.delete(id!);
+      sessions.delete(idHash);
+      void store?.save();
       return;
     }
     counters.sessionHits++;
+    const path = req.url.split("?")[0];
+    counters.sessionHitsByRoute[path === "/e" ? "events" : "pings"]++;
+    labelled.set(req, session);
     return {
       verification: "signature_valid",
       reason: "poppy_valid",
@@ -111,6 +133,21 @@ export function registerPoppyJoin(
   };
   if (!config.poppyJoin) return { counters, label };
   app.addHook("onResponse", async (req, reply) => {
+    const session = labelled.get(req);
+    if (session) {
+      console.info(
+        "poppy " +
+          JSON.stringify({
+            time: new Date().toISOString(),
+            method: req.method,
+            route: req.url.split("?")[0],
+            status: reply.statusCode,
+            ip: truncatedIp(req.ip),
+            "sid-hash": session.sidHash,
+            operator: session.operator,
+          }),
+      );
+    }
     if (!req.url.split("?")[0]?.startsWith("/poppy/")) return;
     const names = [
       "poppy-session",
@@ -161,6 +198,7 @@ export function registerPoppyJoin(
     clearInterval(timer);
     verifier.close();
     codes.clear();
+    await store?.flush();
     sessions.clear();
     limiter.clear();
   });
@@ -262,11 +300,12 @@ export function registerPoppyJoin(
         // Recheck after asynchronous verification: a browser submit or another authorization may win.
         if (!entry || entry.expires <= Date.now() || entry.authorized)
           return reject("invalid_request");
-        const iss = claims(req)?.iss;
-        if (typeof iss !== "string") return reject("invalid_session");
+        const sidHash = claims(req)?.["sid-hash"];
+        if (typeof sidHash !== "string" || !/^[a-f0-9]{64}$/.test(sidHash))
+          return reject("invalid_session");
         const operator = verdict.verified.operator;
         entry.authorized = {
-          session: { operator, verifiedAt: Date.now(), iss, expires: 0 },
+          session: { operator, sidHash, expires: 0 },
           verdict,
         };
         counters.authorizeVerified++;
@@ -308,7 +347,13 @@ export function registerPoppyJoin(
         return reply.code(400).send("<p>Connection failed. Start again.</p>");
       if (sessions.size >= 10000) return reply.code(429).send("<p>Try again later.</p>");
       const id = random();
-      sessions.set(id, { ...entry.authorized.session, expires: Date.now() + 86400000 });
+      sessions.set(hash(id, 64), { ...entry.authorized.session, expires: Date.now() + 86400000 });
+      await store?.save();
+      diagnostics.set(req, {
+        ...diagnostics.get(req),
+        "sid-hash": entry.authorized.session.sidHash,
+        operator: entry.authorized.session.operator,
+      });
       counters.joins++;
       return reply
         .header("Set-Cookie", [

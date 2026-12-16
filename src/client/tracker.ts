@@ -24,6 +24,7 @@ import { trafficUpdateFields } from "../shared/traffic.js";
 const PING_URL_BYTES = 1000;
 export interface Runtime {
   keepQueryParams?: string[];
+  poppyJoin?: boolean;
   title?(): string;
   device?(): TrackingEvent["device"];
   engagement?(): number;
@@ -512,7 +513,7 @@ export function createTracker(
       void runtime
         .fetch(new URL("./d", endpoint).href, {
           method: "POST",
-          credentials: "omit",
+          credentials: runtime.poppyJoin ? "include" : "omit",
           keepalive: true,
           referrerPolicy: "no-referrer",
           headers: { "Content-Type": "application/json" },

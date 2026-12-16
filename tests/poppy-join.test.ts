@@ -1,3 +1,8 @@
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { serverIdentity } from "../src/server/identity.js";
+import { page as browserPage } from "./browser-fixture.js";
 import { createHash, generateKeyPairSync, randomUUID, sign, type KeyObject } from "node:crypto";
 import { afterEach, expect, it, vi } from "vitest";
 import { defaultRegistry } from "visitor-verdict-server";
@@ -64,7 +69,7 @@ function session(overrides: object = {}) {
 const wba = generateKeyPairSync("ed25519");
 const wbaJwk = wba.publicKey.export({ format: "jwk" });
 const directOp = defaultRegistry.find((o) => o.operator === "openai")!;
-function setup(on = true, direct = false) {
+function setup(on = true, direct = false, poppyDataDir?: string) {
   const google = vi.fn(async () => new Response(null, { status: 204 }));
   const fetcher = vi.fn(async (url: string) =>
     url === directOp.directoryUrl
@@ -76,7 +81,13 @@ function setup(on = true, direct = false) {
           : new Response(null, { status: 404 }),
   );
   const app = createApp(
-    { ...config, poppyJoin: on, agentVerification: direct, trackerHost: "tracker.shop.example" },
+    {
+      ...config,
+      poppyDataDir,
+      poppyJoin: on,
+      agentVerification: direct,
+      trackerHost: "tracker.shop.example",
+    },
     google,
     {
       registry: [
@@ -440,3 +451,211 @@ it.each(["text/plain", "multipart/form-data; boundary=example", "application/oct
     expect(r.body).toContain("Start again");
   },
 );
+it.each([true, false])(
+  "served script enables ping credentials only for POPPY_JOIN=%s",
+  async (enabled) => {
+    const { createApp: builtApp } = await import(
+      new URL("../dist/server/app.js", import.meta.url).href
+    );
+    const app = builtApp({ ...config, poppyJoin: enabled });
+    apps.push(app);
+    const response = await app.inject("/s.js");
+    expect(response.statusCode).toBe(200);
+    const source = response.body;
+    expect(source.includes('document.currentScript.dataset.poppyJoin="on";')).toBe(enabled);
+    const p = browserPage([["consent", "default", { analytics_storage: "denied" }]], { source });
+    const denied = p.fetcher.mock.calls.filter(([url]) => String(url).endsWith("/d"));
+    expect(denied).toHaveLength(1);
+    expect(denied[0]![1]?.credentials).toBe(enabled ? "include" : "omit");
+    expect(p.cookieReads()).toBe(0);
+  },
+);
+it("denied pings use only the Poppy cookie and keep page identity, transport and unrelated cookies private", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const logs = vi.spyOn(console, "info").mockImplementation(() => {});
+  const { app, page, authorize, submit, google } = setup();
+  const p = await page();
+  expect((await authorize(p.code)).statusCode).toBe(204);
+  const joined = await submit(p.code, p.cookie);
+  const poppy = (joined.headers["set-cookie"] as unknown as string[])[0]!.split(";")[0]!;
+  const analytics = serverIdentity(config).cookie.split(";")[0]!;
+  const other = analytics + "; _ga=GA1.1.987654321.123456789; another=private-cookie-canary";
+  const payload = {
+    name: "page_view",
+    client_id: "3.4",
+    session_id: 3,
+    page_id: "456",
+    hit_index: 1,
+    consent: { analytics_storage: "denied" },
+    params: {},
+  };
+  for (const cookie of ["", other, poppy, other + "; " + poppy]) {
+    const response = await app.inject({
+      method: "POST",
+      url: "/d",
+      headers: { origin: config.siteOrigin, cookie },
+      payload,
+    });
+    expect(response.statusCode).toBe(204);
+    expect(response.headers["set-cookie"]).toBeUndefined();
+    expect(response.headers["access-control-allow-origin"]).toBe(config.siteOrigin);
+    expect(response.headers["access-control-allow-credentials"]).toBe("true");
+  }
+  const calls = google.mock.calls as unknown as [string, RequestInit][];
+  const normalize = ([url, init]: [string, RequestInit], stripLabels = false) => {
+    const u = new URL(String(url)),
+      body = new URLSearchParams(String(init.body ?? ""));
+    if (stripLabels)
+      for (const fields of [u.searchParams, body]) {
+        fields.delete("ep.vv_type");
+        fields.delete("ep.vv_detail");
+      }
+    // Each delivery owns a fresh AbortSignal; compare all transported fields.
+    const { signal: _signal, ...transport } = init;
+    return { url: u.href, ...transport, body: body.toString() };
+  };
+  expect(normalize(calls[0]!)).toEqual(normalize(calls[1]!));
+  expect(normalize(calls[2]!)).toEqual(normalize(calls[3]!));
+  expect(normalize(calls[0]!, true)).toEqual(normalize(calls[3]!, true));
+  expect(JSON.stringify(calls[3])).toContain("poppy_session");
+  const withdrawal = await app.inject({
+    method: "POST",
+    url: "/p",
+    headers: { origin: config.siteOrigin, cookie: other + "; " + poppy },
+    payload: {},
+  });
+  // Withdrawal keeps deleting the analytics cookie and never touches the Poppy cookie.
+  expect(String(withdrawal.headers["set-cookie"])).toMatch(/^vanilla_session=;/);
+  expect(String(withdrawal.headers["set-cookie"])).not.toContain("vanilla_poppy");
+  await app.inject({
+    method: "POST",
+    url: "/d",
+    headers: { origin: config.siteOrigin, cookie: "vanilla_poppy=unknown" },
+    payload: { ...payload, page_id: "789" },
+  });
+  const health = (await app.inject("/health")).json().poppy;
+  expect(health).toMatchObject({
+    sessionHits: 2,
+    sessionUnknown: 1,
+    sessionHitsByRoute: { events: 0, pings: 2 },
+  });
+  const lines = logs.mock.calls.map(([line]) => JSON.parse(String(line).slice(6)));
+  const labelled = lines.filter((line) => ["/d", "/p"].includes(line.route));
+  expect(labelled).toHaveLength(2);
+  const sidHash = createHash("sha256").update("session").digest("hex");
+  for (const line of labelled)
+    expect(line).toMatchObject({
+      operator: defaultRegistry[0]!.operator,
+      "sid-hash": sidHash,
+      ip: "127.0.0.0/24",
+    });
+  expect(lines.find((line) => line.route === "/poppy/join" && line.status === 303)).toMatchObject({
+    "sid-hash": sidHash,
+  });
+  for (const secret of [analytics, "GA1.1.987654321.123456789", "private-cookie-canary", poppy]) {
+    expect(JSON.stringify(logs.mock.calls)).not.toContain(secret);
+    expect(JSON.stringify(calls)).not.toContain(secret);
+  }
+  const preflight = await app.inject({
+    method: "OPTIONS",
+    url: "/d",
+    headers: { origin: config.siteOrigin, "access-control-request-method": "POST" },
+  });
+  expect(preflight.headers["access-control-allow-origin"]).toBe(config.siteOrigin);
+  expect(preflight.headers["access-control-allow-credentials"]).toBe("true");
+  const foreign = await app.inject({
+    method: "POST",
+    url: "/d",
+    headers: { origin: "https://foreign.example", cookie: poppy },
+    payload,
+  });
+  expect(foreign.statusCode).toBe(403);
+  expect(foreign.headers["access-control-allow-origin"]).toBeUndefined();
+});
+it("restores only hashed live sessions from a writable data directory across restarts", async () => {
+  vi.spyOn(console, "info").mockImplementation(() => {});
+  const dir = await mkdtemp(join(tmpdir(), "poppy-sessions-"));
+  try {
+    const first = setup(true, false, dir);
+    const p = await first.page();
+    expect((await first.authorize(p.code)).statusCode).toBe(204);
+    const joined = await first.submit(p.code, p.cookie);
+    const cookie = (joined.headers["set-cookie"] as unknown as string[])[0]!.split(";")[0]!;
+    await first.app.close();
+    const raw = await readFile(join(dir, "poppy-sessions.json"), "utf8");
+    const id = cookie.split("=")[1]!;
+    expect(raw).not.toContain(id);
+    expect(raw).not.toContain(iss);
+    const saved = JSON.parse(raw);
+    expect(Object.keys(saved)).toEqual([createHash("sha256").update(id).digest("hex")]);
+    expect(Object.values(saved)[0]).toEqual({
+      operator: defaultRegistry[0]!.operator,
+      "sid-hash": createHash("sha256").update("session").digest("hex"),
+      expires: expect.any(Number),
+    });
+    const next = setup(true, false, dir);
+    const request = {
+      method: "POST" as const,
+      url: "/d",
+      headers: { origin: config.siteOrigin, cookie },
+      payload: {
+        name: "page_view",
+        client_id: "3.4",
+        session_id: 3,
+        page_id: "456",
+        hit_index: 1,
+        consent: { analytics_storage: "denied" },
+        params: {},
+      },
+    };
+    expect((await next.app.inject(request)).headers["set-cookie"]).toBeUndefined();
+    expect(JSON.stringify(next.google.mock.calls)).toContain("poppy_session");
+    await next.app.close();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 86400001);
+    const expired = setup(true, false, dir);
+    await expired.app.inject(request);
+    expect(JSON.stringify(expired.google.mock.calls)).not.toContain("poppy_session");
+    expect((await expired.app.inject("/health")).json().poppy.sessionUnknown).toBe(1);
+    await expired.app.close();
+    expect(JSON.parse(await readFile(join(dir, "poppy-sessions.json"), "utf8"))).toEqual({});
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+it("counts and logs each labelled event delivery attempt, including a retry", async () => {
+  const logs = vi.spyOn(console, "info").mockImplementation(() => {});
+  const { app, page, authorize, submit, google } = setup();
+  const p = await page();
+  await authorize(p.code);
+  const joined = await submit(p.code, p.cookie);
+  const cookie = (joined.headers["set-cookie"] as unknown as string[])[0]!.split(";")[0]!;
+  const now = Date.now();
+  const request = {
+    method: "POST" as const,
+    url: "/e",
+    headers: { origin: config.siteOrigin, cookie },
+    payload: {
+      name: "page_view",
+      event_id: randomUUID(),
+      client_id: "3.4",
+      session_id: 3,
+      timestamp_ms: now,
+      session_started_ms: now,
+      session_expires_ms: now + 1800000,
+      consent: { analytics_storage: "granted" },
+      params: {},
+    },
+  };
+  google.mockResolvedValueOnce(new Response(null, { status: 503 }));
+  expect((await app.inject(request)).statusCode).toBe(503);
+  expect((await app.inject(request)).statusCode).toBe(204);
+  expect((await app.inject("/health")).json().poppy).toMatchObject({
+    sessionHits: 2,
+    sessionHitsByRoute: { events: 2, pings: 0 },
+  });
+  const labelled = logs.mock.calls
+    .map(([line]) => JSON.parse(String(line).slice(6)))
+    .filter((line) => line.route === "/e");
+  expect(labelled.map((line) => line.status)).toEqual([503, 204]);
+});

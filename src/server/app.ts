@@ -78,11 +78,16 @@ export function createApp(
       })
     : undefined;
   const label = labeller?.label;
-  const classify = async (req: Parameters<NonNullable<typeof label>>[0]) => {
-    const direct = await label?.(req);
+  const withPoppy = (req: Parameters<NonNullable<typeof label>>[0], direct?: AgentFields) => {
     const joined = poppy.label(req);
-    const verdict =
-      direct?.verification === "signature_valid" && direct.verified ? direct : (joined ?? direct);
+    // Cookie proof must be looked up again on a retry; only direct proof is reusable.
+    if (direct?.verified?.method === "poppy") return joined;
+    return direct?.verification === "signature_valid" && direct.verified
+      ? direct
+      : (joined ?? direct);
+  };
+  const classify = async (req: Parameters<NonNullable<typeof label>>[0]) => {
+    const verdict = withPoppy(req, await label?.(req));
     if (!isObviousBot(req.headers["user-agent"])) return verdict;
     return {
       verification: "none",
@@ -215,11 +220,24 @@ export function createApp(
       .type("text/javascript")
       .header("Cache-Control", "public, max-age=300")
       .send(
-        `${echoEnabled ? 'document.currentScript.dataset.verdictEcho="on";' : ""}document.currentScript.dataset.keepQueryParams=${JSON.stringify((config.keepQueryParams ?? []).join(","))};document.currentScript.dataset.events=${JSON.stringify([...allowed].join(","))};document.currentScript.dataset.pings=${JSON.stringify(pings ? "on" : "off")};\n${source}`,
+        `${echoEnabled ? 'document.currentScript.dataset.verdictEcho="on";' : ""}${config.poppyJoin ? 'document.currentScript.dataset.poppyJoin="on";' : ""}document.currentScript.dataset.keepQueryParams=${JSON.stringify((config.keepQueryParams ?? []).join(","))};document.currentScript.dataset.events=${JSON.stringify([...allowed].join(","))};document.currentScript.dataset.pings=${JSON.stringify(pings ? "on" : "off")};\n${source}`,
       );
   });
   app.addHook("onRequest", async (req, reply) => {
     if (req.url.split("?")[0]?.startsWith("/poppy/")) return;
+    // Denied routes use only the Poppy credential, including in verifier headers.
+    if (config.poppyJoin && req.url.split("?")[0] === "/d") {
+      const values = (req.headers.cookie ?? "")
+        .split(";")
+        .map((v) => v.trim())
+        .filter((v) => v.startsWith("vanilla_poppy="));
+      delete req.headers.cookie;
+      if (values.length) req.headers.cookie = values.join("; ");
+      const headers = req.raw.rawHeaders;
+      for (let i = headers.length - 2; i >= 0; i -= 2)
+        if (headers[i]!.toLowerCase() === "cookie") headers.splice(i, 2);
+      if (req.headers.cookie) headers.push("Cookie", req.headers.cookie);
+    }
     if (req.method === "OPTIONS" && req.headers.origin === config.siteOrigin) {
       return reply
         .header("Access-Control-Allow-Origin", config.siteOrigin)
@@ -312,7 +330,7 @@ export function createApp(
       const release = limiter.claim(req.ip);
       if (!release) return reply.code(429).send({ error: "rate_limit" });
       try {
-        // No cookie or retry. Page identity is transient; IP supplies visitor geography.
+        // Page identity remains transient; only the optional Poppy cookie supplies a label.
         const verification = classify(req);
         const result = await sendDeniedPing(
           config,
@@ -437,7 +455,12 @@ export function createApp(
         // Reuse proof only for this exact event, payload, peer and signed headers.
         const fingerprint = retryFingerprint(event, req);
         const cached = retryVerdicts.get(fingerprint);
-        const verification = cached && cached.expires > Date.now() ? cached.verdict : classify(req);
+        const verification =
+          cached && cached.expires > Date.now()
+            ? cached.verdict.then((verdict) =>
+                config.poppyJoin ? withPoppy(req, verdict) : verdict,
+              )
+            : classify(req);
         if (!cached || cached.expires <= Date.now())
           remember(retryVerdicts, fingerprint, {
             expires: Date.now() + 60_000,

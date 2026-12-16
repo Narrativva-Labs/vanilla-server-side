@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.5 — 2026-12-16
+
+- When Poppy join is enabled, send credentials on denied pings and use only the verified Poppy cookie for operator labels. Other cookies are discarded before denied-route processing; `/d` and `/p` set no cookies in this mode. Off retains the existing transport.
+- Add unknown-session and event/ping hit counters, plus Session-hash diagnostics on joins and labelled tracker hits.
+- Retain only hashed cookie IDs, Session hashes, operators and expiry in an atomic session file when the tracker has writable `/data`; the default Compose tracker has no such volume and remains memory-only.
+
 ## 0.6.4 — 2026-12-16
 
 - Add optional Poppy 1.0 signed-out browser join, with bound one-time forms, verified Session authorization and 24-hour browser cookies. Disabled by default.
