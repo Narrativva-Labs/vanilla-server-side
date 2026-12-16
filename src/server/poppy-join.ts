@@ -61,6 +61,20 @@ function claims(req: FastifyRequest): Record<string, unknown> | undefined {
     if (typeof p.jti === "string") result.jtiHash = hash(p.jti, 12);
     // Session identifiers are pseudonymous secrets; retain only a digest.
     if (typeof p.sid === "string") result["sid-hash"] = hash(p.sid, 64);
+    // Delegation timing explains poppy_time rejections; only public header and time claims.
+    const header = JSON.parse(Buffer.from(raw.split(".")[0]!, "base64url").toString());
+    if (typeof header?.poppy_dlg === "string") {
+      const [dh, dp] = header.poppy_dlg
+        .split(".")
+        .slice(0, 2)
+        .map((part: string) => JSON.parse(Buffer.from(part, "base64url").toString()));
+      result.dlg = {
+        alg: typeof dh?.alg === "string" ? dh.alg : undefined,
+        iat: typeof dp?.iat === "number" ? dp.iat : undefined,
+        exp: typeof dp?.exp === "number" ? dp.exp : undefined,
+        nbf: typeof dp?.nbf === "number" ? dp.nbf : undefined,
+      };
+    }
     return result;
   } catch {
     return;
