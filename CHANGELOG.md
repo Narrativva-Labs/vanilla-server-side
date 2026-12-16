@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.7 — 2026-12-16
+
+- Give Poppy join authorization a 5-second verification deadline instead of the 1.5-second per-hit default. Authorization is a backend-to-backend call no page load waits on, and a cold key cache fetches the client document and its JWKS in sequence; a real Meta Muse join had been rejected with `deadline_exceeded`, and the agent does not retry.
+
 ## 0.6.6 — 2026-12-16
 
 - Bundle visitor-verdict-server 0.9.2: a Poppy Session JWT may be signed up to 60 seconds before its delegation's `iat`. A real Meta Muse join had been rejected with `poppy_time`.

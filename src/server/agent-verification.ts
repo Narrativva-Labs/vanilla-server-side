@@ -15,6 +15,10 @@ export type AgentVerifierOptions = Partial<
 // Key directories and IP lists load in the background; a slow operator endpoint (about 0.9 s
 // from a European VPS for chatgpt.com) must not be aborted by the per-hit deadline.
 const FETCH_TIMEOUT_MS = 3000;
+// Join authorization is a backend-to-backend call no page load waits on, and a rejection costs the
+// whole Poppy session (Muse does not retry). A cold key cache needs the client document and its
+// JWKS in sequence, which outgrew the default 1.5 s deadline once on 2026-12-16.
+const POPPY_DEADLINE_MS = 5000;
 const warnings = new Map<string, number>();
 function warnRefresh(host: string, reason: string) {
   const now = Date.now();
@@ -139,6 +143,7 @@ export function createPoppyVerifier(
     poppy,
     reverseDns: { enabled: false },
     fetchTimeoutMs: FETCH_TIMEOUT_MS,
+    deadlineMs: POPPY_DEADLINE_MS,
   });
   return {
     verify: (req: FastifyRequest) =>

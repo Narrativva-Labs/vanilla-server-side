@@ -215,6 +215,17 @@ it("joins a browser and labels a later event and denied ping", async () => {
   expect(text).not.toContain(p.code);
   expect(text).not.toContain(p.cookie);
 });
+it("authorizes when cold key fetches together take longer than 1.5 s", async () => {
+  vi.spyOn(console, "info").mockImplementation(() => {});
+  const { page, authorize, fetcher } = setup();
+  const original = fetcher.getMockImplementation()!;
+  fetcher.mockImplementation(async (url: string) => {
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    return original(url);
+  });
+  const p = await page();
+  expect((await authorize(p.code)).statusCode).toBe(204);
+}, 10000);
 it("rejects versions, missing sessions, bad request binding, audience and signature", async () => {
   const { page, authorize } = setup();
   const p = await page();
