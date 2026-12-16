@@ -418,7 +418,7 @@ hits and verified agents do not count.
 The 16 KiB trimmer removes items first. If an event still exceeds the budget without
 items, it removes `vv_detail`, then `vv_type`, as a last resort to preserve the conversion.
 
-Current Vanilla 0.6.5 bundles verifier 0.9.1 (the platform-label migration began in 0.3.0). Verified platforms use `automation_verified`
+Current Vanilla 0.6.6 bundles verifier 0.9.2 (the platform-label migration began in 0.3.0). Verified platforms use `automation_verified`
 (rank 4.75); direct agents and crawlers remain rank 5. Older `agent_verified` labels
 with purpose `intermediary` retain the platform priority and echo compatibility.
 Schema v1 sends infrastructure as `type: agent_verified` with `purpose: intermediary`,

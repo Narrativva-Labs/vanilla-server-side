@@ -1,4 +1,4 @@
-/** Wire vocabulary from visitor-verdict-server 0.9.1 defaultRegistry. */
+/** Wire vocabulary from visitor-verdict-server 0.9.2 defaultRegistry. */
 export const verdictOperators = [
   "kimi",
   "keenable",

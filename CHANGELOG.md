@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.6 — 2026-12-16
+
+- Bundle visitor-verdict-server 0.9.2: a Poppy Session JWT may be signed up to 60 seconds before its delegation's `iat`. A real Meta Muse join had been rejected with `poppy_time`.
+- Log the delegation's `alg`, `iat`, `exp` and `nbf` on Poppy join requests (public header and time claims only).
+
 ## 0.6.5 — 2026-12-16
 
 - When Poppy join is enabled, send credentials on denied pings and use only the verified Poppy cookie for operator labels. Other cookies are discarded before `/d` processing and `/d` sets no cookies; consent withdrawal (`/p`) is unchanged and still clears the analytics cookie. Off retains the existing transport.
