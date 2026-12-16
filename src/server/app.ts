@@ -50,6 +50,7 @@ export function createApp(
     },
   fetcher: typeof fetch = fetch,
   verifierOptions: AgentVerifierOptions = {},
+  trackerPath = new URL("../public/s.js", import.meta.url),
 ) {
   if (
     config.healthToken !== undefined &&
@@ -86,8 +87,8 @@ export function createApp(
       ? direct
       : (joined ?? direct);
   };
-  const classify = async (req: Parameters<NonNullable<typeof label>>[0]) => {
-    const verdict = withPoppy(req, await label?.(req));
+  const finalize = (req: Parameters<NonNullable<typeof label>>[0], direct?: AgentFields) => {
+    const verdict = withPoppy(req, direct);
     if (!isObviousBot(req.headers["user-agent"])) return verdict;
     return {
       verification: "none",
@@ -97,9 +98,11 @@ export function createApp(
       obviousBot: true,
     } as AgentFields;
   };
+  const classify = async (req: Parameters<NonNullable<typeof label>>[0]) =>
+    finalize(req, await label?.(req));
   const retryVerdicts = new Map<
     string,
-    { expires: number; verdict: Promise<AgentFields | undefined> }
+    { expires: number; direct: Promise<AgentFields | undefined> }
   >();
   const echoEnabled = config.verdictEcho ?? Boolean(config.agentVerification);
   const { sessions: labelMemory, pages: pageLabelMemory } = createLabelMemories();
@@ -212,7 +215,7 @@ export function createApp(
     };
   });
   // The tracker never changes while the process runs, so public requests do not touch the disk.
-  const tracker = readFile(new URL("../public/s.js", import.meta.url), "utf8");
+  const tracker = readFile(trackerPath, "utf8");
   tracker.catch(() => {});
   app.get("/s.js", async (_, reply) => {
     const source = await tracker;
@@ -455,16 +458,15 @@ export function createApp(
         // Reuse proof only for this exact event, payload, peer and signed headers.
         const fingerprint = retryFingerprint(event, req);
         const cached = retryVerdicts.get(fingerprint);
-        const verification =
+        const direct =
           cached && cached.expires > Date.now()
-            ? cached.verdict.then((verdict) =>
-                config.poppyJoin ? withPoppy(req, verdict) : verdict,
-              )
-            : classify(req);
+            ? cached.direct
+            : (label?.(req) ?? Promise.resolve(undefined));
+        const verification = direct.then((verdict) => finalize(req, verdict));
         if (!cached || cached.expires <= Date.now())
           remember(retryVerdicts, fingerprint, {
             expires: Date.now() + 60_000,
-            verdict: verification,
+            direct,
           });
         const browserKey = "browser:" + event.client_id;
         // Not async: a twin must not slip in between this check and the inFlight entry below.

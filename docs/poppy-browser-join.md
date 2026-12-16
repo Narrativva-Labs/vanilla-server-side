@@ -90,20 +90,22 @@ Codes remain in memory. Both stores are capped at 10,000 entries. Sessions expir
 necessary shared domain. Every successful join retains SHA-256 of the verified
 Session `sid` for diagnostics, so repeated joins of one Session can be compared.
 
-If the tracker has a writable `/data` directory, sessions are saved atomically to
-`/data/poppy-sessions.json` (mode 0600). Its keys are SHA-256 cookie ID digests;
+Persistence is opt-in: set `POPPY_SESSION_DIR` to a writable directory, for example
+`POPPY_SESSION_DIR=/data`. Unset or empty means memory only, even when `/data`
+exists. Sessions are saved atomically to `poppy-sessions.json` in that directory
+(mode 0600). Its keys are SHA-256 cookie ID digests;
 values contain only `operator`, `sid-hash` and `expires`. Raw cookie IDs and raw
 Session IDs are never stored. Startup loads at most 10,000 valid live sessions
 and removes expired entries. Successful joins await the file write. Write failures
 warn and retain the current sessions in memory. Codes are never persisted.
 
 The supplied Compose file mounts `/data` **only in Caddy**, not in the tracker.
-The tracker image has no writable data directory there, so the default deployment
-stays in memory and loses sessions on restart. To enable persistence, mount a
-persistent directory at `/data` in the tracker service and make it writable by
-its `node` user (UID 1000). Do not share Caddy's certificate volume. Multiple
+The default deployment leaves `POPPY_SESSION_DIR` unset, stays in memory and loses
+sessions on restart. To enable persistence, mount a persistent directory at `/data`
+in the tracker service, make it writable by its `node` user (UID 1000), and set
+`POPPY_SESSION_DIR=/data`. Do not share Caddy's certificate volume. Multiple
 replicas still need affinity or an external shared store; this file supports
-one tracker process. Without a writable directory, there are no session file writes.
+one tracker process. Without an explicitly configured writable directory, there are no session file writes.
 
 When enabled, every request beneath `/poppy/`, including unsupported methods and paths, writes
 one stdout line starting with `poppy ` followed by JSON. It contains time, method,

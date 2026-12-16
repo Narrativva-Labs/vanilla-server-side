@@ -16,8 +16,8 @@ export interface PoppyConfig {
   poppyEndpointOrigin?: string;
   poppyReturnUrl?: string;
   cookieDomain?: string;
-  /** Optional in-code override for the container data directory. */
-  poppyDataDir?: string;
+  /** Persist hashed sessions only when this directory is explicitly configured. */
+  poppySessionDir?: string;
 }
 const hash = (value: string, length: number) =>
   createHash("sha256").update(value).digest("hex").slice(0, length);
@@ -89,7 +89,7 @@ export function registerPoppyJoin(
     authorized?: { session: Session; verdict: AgentFields };
   };
   const codes = new Map<string, Code>();
-  const store = config.poppyJoin ? createPoppySessions(config.poppyDataDir) : undefined;
+  const store = config.poppyJoin ? createPoppySessions(config.poppySessionDir) : undefined;
   const sessions = store?.sessions ?? new Map<string, Session>();
   const labelled = new WeakMap<FastifyRequest, Session>();
   const diagnostics = new WeakMap<FastifyRequest, Record<string, unknown>>();

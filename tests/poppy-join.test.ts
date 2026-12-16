@@ -1,3 +1,5 @@
+import { build } from "esbuild";
+import { pathToFileURL } from "node:url";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -69,7 +71,7 @@ function session(overrides: object = {}) {
 const wba = generateKeyPairSync("ed25519");
 const wbaJwk = wba.publicKey.export({ format: "jwk" });
 const directOp = defaultRegistry.find((o) => o.operator === "openai")!;
-function setup(on = true, direct = false, poppyDataDir?: string) {
+function setup(on = true, direct = false, poppySessionDir?: string) {
   const google = vi.fn(async () => new Response(null, { status: 204 }));
   const fetcher = vi.fn(async (url: string) =>
     url === directOp.directoryUrl
@@ -83,7 +85,7 @@ function setup(on = true, direct = false, poppyDataDir?: string) {
   const app = createApp(
     {
       ...config,
-      poppyDataDir,
+      poppySessionDir,
       poppyJoin: on,
       agentVerification: direct,
       trackerHost: "tracker.shop.example",
@@ -454,20 +456,35 @@ it.each(["text/plain", "multipart/form-data; boundary=example", "application/oct
 it.each([true, false])(
   "served script enables ping credentials only for POPPY_JOIN=%s",
   async (enabled) => {
-    const { createApp: builtApp } = await import(
-      new URL("../dist/server/app.js", import.meta.url).href
-    );
-    const app = builtApp({ ...config, poppyJoin: enabled });
-    apps.push(app);
-    const response = await app.inject("/s.js");
-    expect(response.statusCode).toBe(200);
-    const source = response.body;
-    expect(source.includes('document.currentScript.dataset.poppyJoin="on";')).toBe(enabled);
-    const p = browserPage([["consent", "default", { analytics_storage: "denied" }]], { source });
-    const denied = p.fetcher.mock.calls.filter(([url]) => String(url).endsWith("/d"));
-    expect(denied).toHaveLength(1);
-    expect(denied[0]![1]?.credentials).toBe(enabled ? "include" : "omit");
-    expect(p.cookieReads()).toBe(0);
+    const dir = await mkdtemp(join(tmpdir(), "poppy-bundle-"));
+    try {
+      const bundle = join(dir, "s.js");
+      await build({
+        entryPoints: ["src/client/index.ts"],
+        outfile: bundle,
+        bundle: true,
+        format: "iife",
+        target: "es2022",
+      });
+      const app = createApp(
+        { ...config, poppyJoin: enabled },
+        undefined,
+        {},
+        pathToFileURL(bundle),
+      );
+      apps.push(app);
+      const response = await app.inject("/s.js");
+      expect(response.statusCode).toBe(200);
+      const source = response.body;
+      expect(source.includes('document.currentScript.dataset.poppyJoin="on";')).toBe(enabled);
+      const p = browserPage([["consent", "default", { analytics_storage: "denied" }]], { source });
+      const denied = p.fetcher.mock.calls.filter(([url]) => String(url).endsWith("/d"));
+      expect(denied).toHaveLength(1);
+      expect(denied[0]![1]?.credentials).toBe(enabled ? "include" : "omit");
+      expect(p.cookieReads()).toBe(0);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   },
 );
 it("denied pings use only the Poppy cookie and keep page identity, transport and unrelated cookies private", async () => {
@@ -658,4 +675,49 @@ it("counts and logs each labelled event delivery attempt, including a retry", as
     .map(([line]) => JSON.parse(String(line).slice(6)))
     .filter((line) => line.route === "/e");
   expect(labelled.map((line) => line.status)).toEqual([503, 204]);
+});
+it("keeps persistence opt-in through POPPY_SESSION_DIR", async () => {
+  const env = { GA4_MEASUREMENT_ID: "G-TEST", COOKIE_SECRET: "s".repeat(64) };
+  expect(configFromEnv(env).poppySessionDir).toBeUndefined();
+  expect(configFromEnv({ ...env, POPPY_SESSION_DIR: "" }).poppySessionDir).toBeUndefined();
+  const dir = await mkdtemp(join(tmpdir(), "poppy-config-"));
+  try {
+    expect(configFromEnv({ ...env, POPPY_SESSION_DIR: dir }).poppySessionDir).toBe(dir);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+it("reapplies obvious-bot evidence when a Poppy session expires before an event retry", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.spyOn(console, "info").mockImplementation(() => {});
+  const { app, page, authorize, submit, google } = setup();
+  const p = await page();
+  await authorize(p.code);
+  const joined = await submit(p.code, p.cookie);
+  const cookie = (joined.headers["set-cookie"] as unknown as string[])[0]!.split(";")[0]!;
+  vi.setSystemTime(Date.now() + 86400000 - 15000);
+  const now = Date.now();
+  const request = {
+    method: "POST" as const,
+    url: "/e",
+    headers: { origin: config.siteOrigin, cookie, "user-agent": "HeadlessChrome" },
+    payload: {
+      name: "page_view",
+      event_id: randomUUID(),
+      client_id: "3.4",
+      session_id: 3,
+      timestamp_ms: now,
+      session_started_ms: now,
+      session_expires_ms: now + 1800000,
+      consent: { analytics_storage: "granted" },
+      params: {},
+    },
+  };
+  google.mockResolvedValueOnce(new Response(null, { status: 503 }));
+  expect((await app.inject(request)).statusCode).toBe(503);
+  expect(JSON.stringify(google.mock.calls[0])).toContain("agent_verified");
+  vi.setSystemTime(Date.now() + 30000);
+  expect((await app.inject(request)).statusCode).toBe(204);
+  expect(JSON.stringify(google.mock.calls[1])).toContain("bot_automation");
+  expect(JSON.stringify(google.mock.calls[1])).not.toContain("poppy_session");
 });

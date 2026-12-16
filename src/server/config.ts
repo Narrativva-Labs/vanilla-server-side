@@ -104,6 +104,7 @@ export function configFromEnv(env = process.env) {
     .filter(Boolean);
   return {
     poppyJoin: poppyJoin === "on",
+    poppySessionDir: env.POPPY_SESSION_DIR || undefined,
     poppyCompanyOrigin,
     poppyEndpointOrigin,
     poppyReturnUrl,

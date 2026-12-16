@@ -4,12 +4,12 @@ import { join } from "node:path";
 
 export type PoppySession = { operator: string; sidHash: string; expires: number };
 /** Only cookie digests and verified session metadata reach disk. No directory is created. */
-export function createPoppySessions(directory = "/data") {
+export function createPoppySessions(directory?: string) {
   const sessions = new Map<string, PoppySession>();
   let file: string | undefined;
   let loaded = false;
   try {
-    if (statSync(directory).isDirectory()) {
+    if (directory && statSync(directory).isDirectory()) {
       accessSync(directory, constants.W_OK);
       file = join(directory, "poppy-sessions.json");
     }
