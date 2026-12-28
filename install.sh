@@ -76,7 +76,7 @@ tracker=$(sed -n 's/^TRACKER_DOMAIN=//p' .env | head -n 1)
 echo "DNS A for $tracker must point to this server's public IPv4 address."
 server_ip=$(curl -4fsS --max-time 10 https://api.ipify.org || true)
 dns_ips=$(getent ahostsv4 "$tracker" | awk '{print $1}' | sort -u || true)
-if [[ -z $server_ip || -z $dns_ips ]] || ! printf '%s\n' "$dns_ips" | grep -Fxq "$server_ip"; then
+if [[ -z $server_ip || -z $dns_ips ]] || ! grep -Fxq "$server_ip" <<<"$dns_ips"; then
   echo "DNS does not yet match the server's detected public IPv4 address."
   echo "Check the VPS address in your provider's panel, set an unproxied A record, wait for DNS, then rerun."
   exit 1

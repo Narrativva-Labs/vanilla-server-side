@@ -1,6 +1,6 @@
 {
   "name": "vanilla-server-side",
-  "version": "0.6.7",
+  "version": "0.6.8",
   "private": true,
   "description": "Independent, self-hosted parallel web analytics",
   "license": "MIT",
@@ -20,16 +20,16 @@
     "format:check": "prettier --check src tests scripts"
   },
   "dependencies": {
-    "fastify": "^5.6.2",
+    "fastify": "^5.12.10",
     "visitor-verdict-server": "file:vendor/visitor-verdict-server-0.9.2.tgz"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
-    "@types/node": "^22.0.0",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^22.20.8",
     "esbuild": "^0.28.2",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.3",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   },
   "author": "František Bujnovský",
   "repository": {

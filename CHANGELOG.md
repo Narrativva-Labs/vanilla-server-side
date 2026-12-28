@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.8 — 2026-12-28
+
+- Update Fastify from 5.12.8 to 5.12.10, which fixes four advisories published in December: memory amplification from tiny request body chunks (GHSA-5jx6-q7gq-p2vm), a hook bypass after an early client disconnect (GHSA-xf8g-mcp2-r5vm), uncaught exceptions with `handlerTimeout` (GHSA-fqjj-x8w6-f5vq) and header schema validation (GHSA-5qj4-j8jg-phhx), plus the HTTP/2 stream leak (GHSA-7qrp-hgc9-5878). Vanilla does not use HTTP/2, `handlerTimeout` or header schemas. Update existing installs with `update.sh`.
+- Update development dependencies (Playwright, Vitest, Prettier, Node types). No configuration or data format changes.
+
 ## 0.6.7 — 2026-12-16
 
 - Give Poppy join authorization a 5-second verification deadline instead of the 1.5-second per-hit default. Authorization is a backend-to-backend call no page load waits on, and a cold key cache fetches the client document and its JWKS in sequence; a real Meta Muse join had been rejected with `deadline_exceeded`, and the agent does not retry.
