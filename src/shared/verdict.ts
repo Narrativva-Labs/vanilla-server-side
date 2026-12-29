@@ -1,4 +1,4 @@
-/** Wire vocabulary from visitor-verdict-server 0.9.2 defaultRegistry. */
+/** Wire vocabulary from visitor-verdict-server 0.9.3 defaultRegistry. */
 export const verdictOperators = [
   "kimi",
   "keenable",
@@ -24,6 +24,10 @@ export const verdictOperators = [
   "diffbot",
   "timpi",
   "sunrisetranscription",
+  "metricsmine",
+  "scanmyseo",
+  "anchor",
+  "amazon_agentcore",
   "apple",
   "microsoft",
   "mistral",

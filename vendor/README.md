@@ -1,9 +1,22 @@
-# Vendored Visitor Verdict server 0.9.2
+# Vendored Visitor Verdict server 0.9.3
+
+Source: visitor-verdict/server on branch main (commit 4754111, tag server-v0.9.3, 29 Dec 2026).
+Adds Anchor Browser and Amazon Bedrock AgentCore Browser as platforms, metricsmine and
+ScanMySEO as crawlers, and the probable Meta Muse hint in visitor labels. Built with npm
+pack; the archive is unpatched. Older archives remain for upgrade tests and rollback.
+
+SHA-512:
+
+```text
+d0c96df8ff45b5719a3234ab01d7008c4f214bcc88ea26371203c6956a4b10f1d60b3f58395868368fef27fd975ca00689cee52712c6d11b7a63b87883d1e63e
+sha512-0Mlt+P9FtXGaMjSrAdcAjE8hS8yI6iY3EgPGlWpLEPHWCz9YOVhoNo/vJ/2XXKAGic7lJxLG0Rt6Y7h4g9HmPg==
+```
+
+Dependencies and npm integrity are pinned in package-lock.json.
+
+## Previous: 0.9.2
 
 Source: visitor-verdict/server on branch main (commit 85c7352, 16 Dec 2026).
-Accepts a Poppy Session JWT whose `iat` precedes its delegation's `iat` by up to
-60 seconds (a real Meta Muse join was rejected with `poppy_time`). Built with npm
-pack; the archive is unpatched. Older archives remain for upgrade tests and rollback.
 
 SHA-512:
 
@@ -11,8 +24,6 @@ SHA-512:
 96ba5d01362459fe6a929c0f0729c50af7a5f7e7404827bf5b8539fadbde6c9617a35164d30a27e4c48b4f2bd8a183201eab4b976bc5ccc3f406fea8d094445e
 sha512-lrpdATYkWf5qkpwPBynFCvel9+dASCe/W4U5+tvebJYXo1Fk0won5MSLTyvYoYMgHqtLl2vFzMP0Bv6o0JREXg==
 ```
-
-Dependencies and npm integrity are pinned in package-lock.json.
 
 ## Previous: 0.9.1
 

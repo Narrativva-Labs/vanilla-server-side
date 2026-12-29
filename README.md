@@ -207,6 +207,10 @@ verified identity that operator appears in vv_detail with claim `dom_marker`, fo
 `openai|no_signature|unknown|dom_marker|declared_agent|agent`, and vv_type stays
 `agent_unverified`: a marker is observed, not verified. A verified signature or IP match
 always supplies the operator, also when a marker names another one.
+Detector 1.7 can also report a probable Meta Muse environment on traffic it already finds
+`suspicious` or `automated`: `meta|no_signature|unknown|fingerprint|suspicious|final`. The
+claim `fingerprint` marks an estimate. It never changes vv_type, gives way to any server
+evidence and is not carried to later hits of the session.
 `openai` comes from OpenAI's agent overlay (confirmed in the ChatGPT desktop app's Chrome
 plugin); `anthropic` from legacy markers or the experimental Claude in Chrome 1.0.107 host-shape check (`dom_host`). The closed shadow content is not read. Host-shape matches are unverified and can have false positives; see the detector experiment.
 A marker that appears later has its own agent update slot, even after a final update.
@@ -410,15 +414,15 @@ cleaning (only `utm_*` query parameters) remain unchanged.
 
 Denied-ping `value` must be a finite JSON number (numeric strings are omitted), and
 `currency` must match `^[A-Z]{3}$`. Browser-supplied `vv_type`/`vv_detail` never leave
-on `/d`; the collector derives them. Only `dom_marker` and `dom_host` claims are
-accepted from the browser on dedicated class updates; ordinary events omit claims.
+on `/d`; the collector derives them. Only `dom_marker`, `dom_host` and
+`fingerprint` claims are accepted from the browser on dedicated class updates; ordinary events omit claims.
 `server_*` claims come only from verified server echo. `botsLabelled` counts deliverable
 hits with an obvious bot UA and a final bot classification, once per attempt; dropped
 hits and verified agents do not count.
 The 16 KiB trimmer removes items first. If an event still exceeds the budget without
 items, it removes `vv_detail`, then `vv_type`, as a last resort to preserve the conversion.
 
-Current Vanilla 0.6.8 bundles verifier 0.9.2 (the platform-label migration began in 0.3.0). Verified platforms use `automation_verified`
+Current Vanilla 0.6.9 bundles verifier 0.9.3 (the platform-label migration began in 0.3.0). Verified platforms use `automation_verified`
 (rank 4.75); direct agents and crawlers remain rank 5. Older `agent_verified` labels
 with purpose `intermediary` retain the platform priority and echo compatibility.
 Schema v1 sends infrastructure as `type: agent_verified` with `purpose: intermediary`,

@@ -325,3 +325,49 @@ it("keeps B7 verified agent evidence above a late suspicious escalation", () => 
     traffic_replay: "late",
   });
 });
+
+const muse = {
+  traffic_class: "suspicious",
+  traffic_phase: "final",
+  traffic_agent: "meta",
+  traffic_agent_claim: "fingerprint",
+};
+it("keeps the probable Muse hint from the snapshot to vv_detail, only as an exact pair", () => {
+  const read = (agent: string, claim: string, value = "suspicious") =>
+    readTraffic({
+      __visitorVerdict: Object.freeze({ class: value, phase: "final", agent, claim }),
+    });
+  expect(read("meta", "fingerprint")).toEqual(muse);
+  for (const fields of [
+    read("meta", "dom_marker"),
+    read("openai", "fingerprint"),
+    read("meta", "fingerprint", "human"),
+    read("meta", "fingerprint", "declared_agent"),
+  ])
+    expect(fields).not.toHaveProperty("traffic_agent");
+  expect(withLabels(muse)).toEqual({
+    vv_type: "bot_suspicious",
+    vv_detail: "meta|-|-|fingerprint|suspicious|final",
+  });
+  // The dedicated update forwards the same pair to GA4.
+  expect(withLabels(muse, undefined, undefined, undefined, true)).toMatchObject(muse);
+});
+
+it("does not carry the Muse hint to later hits and yields it to stronger evidence", () => {
+  const memory = createLabelMemory();
+  const sticky = { memory, key: "s" };
+  expect(withLabels(muse, undefined, sticky).vv_detail).toBe(
+    "meta|-|-|fingerprint|suspicious|final",
+  );
+  expect(
+    withLabels({ traffic_class: "human", traffic_phase: "initial" }, undefined, sticky),
+  ).toEqual({ vv_type: "bot_suspicious", vv_detail: "none|-|-|-|human|initial" });
+  withLabels({ ...marker, traffic_agent: "openai" }, undefined, sticky);
+  expect(withLabels(muse, undefined, sticky)).toEqual({
+    vv_type: "agent_unverified",
+    vv_detail: "openai|-|-|-|suspicious|final",
+  });
+  expect(withLabels(muse, verified).vv_detail).toBe(
+    "openai|signature_valid|user_directed|signature_agent|suspicious|final",
+  );
+});

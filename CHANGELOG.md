@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.9 — 2026-12-29
+
+- Bundle visitor-verdict-server 0.9.3: Anchor Browser and Amazon Bedrock AgentCore Browser verify as platforms (`automation_verified`), metricsmine and ScanMySEO as crawlers. The key directories grow from 12 to 26, so `/health` shows `26/26`; if you restrict outbound HTTPS, allow the new hosts listed in the bundled registry.
+- Keep the detector's probable Meta Muse hint. `meta` / `fingerprint` used to be dropped on the way to the collector; it now appears in `vv_detail` as operator `meta` with claim `fingerprint`. It never changes `vv_type`, gives way to server evidence and is not carried to later hits.
+- Accept every operator of the bundled registry in the server verdict echo; metricsmine and ScanMySEO were missing.
+
 ## 0.6.8 — 2026-12-28
 
 - Update Fastify from 5.12.8 to 5.12.10, which fixes four advisories published in December: memory amplification from tiny request body chunks (GHSA-5jx6-q7gq-p2vm), a hook bypass after an early client disconnect (GHSA-xf8g-mcp2-r5vm), uncaught exceptions with `handlerTimeout` (GHSA-fqjj-x8w6-f5vq) and header schema validation (GHSA-5qj4-j8jg-phhx), plus the HTTP/2 stream leak (GHSA-7qrp-hgc9-5878). Vanilla does not use HTTP/2, `handlerTimeout` or header schemas. Update existing installs with `update.sh`.

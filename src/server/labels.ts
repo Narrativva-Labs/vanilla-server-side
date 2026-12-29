@@ -1,5 +1,5 @@
 import { serverVerdict } from "../shared/verdict.js";
-import { trafficFields, trafficUpdateFields } from "../shared/traffic.js";
+import { trafficClaims, trafficFields, trafficUpdateFields } from "../shared/traffic.js";
 import { visitorLabels } from "visitor-verdict-server";
 import type { AgentFields } from "./agent-verification.js";
 
@@ -128,7 +128,9 @@ export function createLabelMemory(capacity = 10000, ttlMs = 30 * 60 * 1000, now 
         sweep(time);
         const existing = sessions.get(key);
         if (existing) remove(existing);
-        const entry = { key, type, operator, purpose, expires, index: heap.length };
+        // A probabilistic hint describes its own hit only; never carry its operator to later hits.
+        const kept = !inherited && detail[3] === "fingerprint" ? "none" : operator;
+        const entry = { key, type, operator: kept, purpose, expires, index: heap.length };
         sessions.set(key, entry);
         heap.push(entry);
         up(entry.index);
@@ -176,6 +178,8 @@ export function withLabels(
   });
   if (verdict?.obviousBot && ["unclassified", "human", "bot_suspicious"].includes(labels.vv_type)) {
     const detail = labels.vv_detail.split("|");
+    // A probable operator from the browser is not the operator of this UA.
+    if (detail[3] === "fingerprint") detail[0] = "none";
     detail[3] = "ua_token";
     labels = { vv_type: "bot_automation", vv_detail: detail.join("|") };
   }
@@ -198,7 +202,7 @@ export function withLabels(
     // names the operator: the claim reverts to the hit's server claim. It is never longer than
     // the 100-character bound (marker hits carry no verified or invalid verification segment).
     const detail = labels.vv_detail.split("|");
-    if (detail[3] === "dom_marker" || detail[3] === "dom_host") {
+    if (trafficClaims.includes(detail[3]!)) {
       detail[3] = visitorLabels(input).vv_detail.split("|")[3]!;
       labels = { ...labels, vv_detail: detail.join("|") };
     }

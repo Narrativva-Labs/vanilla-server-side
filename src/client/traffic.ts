@@ -2,7 +2,7 @@ import { trafficFields } from "../shared/traffic.js";
 /**
  * The browser class of the optional Visitor Verdict detector, read when an event is sent.
  * Only a frozen snapshot counts, and only its class, phase and optional page-marker operator
- * (`agent`) and safe claim (`dom_marker`/`dom_host`) are read, so other fields added by a later detector version are ignored. A detector
+ * (`agent`) and safe claim (`dom_marker`/`dom_host`/`fingerprint`) are read, so other fields added by a later detector version are ignored. A detector
  * without `agent` gives exactly the class and phase, as before. Anything else, including a getter
  * that throws, gives no parameters and never stops the event.
  */
