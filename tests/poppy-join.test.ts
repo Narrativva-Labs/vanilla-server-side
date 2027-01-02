@@ -71,6 +71,8 @@ function session(overrides: object = {}) {
 const wba = generateKeyPairSync("ed25519");
 const wbaJwk = wba.publicKey.export({ format: "jwk" });
 const directOp = defaultRegistry.find((o) => o.operator === "openai")!;
+/** Any entry without a key directory, so /health counts only the directory of `directOp`. */
+const poppyOp = defaultRegistry.find((o) => !o.directoryUrl)!;
 function setup(on = true, direct = false, poppySessionDir?: string) {
   const google = vi.fn(async () => new Response(null, { status: 204 }));
   const fetcher = vi.fn(async (url: string) =>
@@ -93,7 +95,7 @@ function setup(on = true, direct = false, poppySessionDir?: string) {
     google,
     {
       registry: [
-        { ...defaultRegistry[0]!, poppyClientId: iss, poppyJwksUri: keys },
+        { ...poppyOp, poppyClientId: iss, poppyJwksUri: keys },
         ...(direct ? [directOp] : []),
       ],
       fetcher,
@@ -573,7 +575,7 @@ it("denied pings use only the Poppy cookie and keep page identity, transport and
   const sidHash = createHash("sha256").update("session").digest("hex");
   for (const line of labelled)
     expect(line).toMatchObject({
-      operator: defaultRegistry[0]!.operator,
+      operator: poppyOp.operator,
       "sid-hash": sidHash,
       ip: "127.0.0.0/24",
     });
@@ -617,7 +619,7 @@ it("restores only hashed live sessions from a writable data directory across res
     const saved = JSON.parse(raw);
     expect(Object.keys(saved)).toEqual([createHash("sha256").update(id).digest("hex")]);
     expect(Object.values(saved)[0]).toEqual({
-      operator: defaultRegistry[0]!.operator,
+      operator: poppyOp.operator,
       "sid-hash": createHash("sha256").update("session").digest("hex"),
       expires: expect.any(Number),
     });

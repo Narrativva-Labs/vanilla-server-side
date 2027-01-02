@@ -1,9 +1,22 @@
-# Vendored Visitor Verdict server 0.9.3
+# Vendored Visitor Verdict server 0.9.4
+
+Source: visitor-verdict/server on branch main (commit f93164d, tag server-v0.9.4, 2 Jan 2027).
+Adds IP feeds for Amazonbot, Amzn-SearchBot, Amzn-User, LinkupBot and Linkup-User, signing
+identities for Parsebot and JustCopy, and GeordyBot as an unverified crawler. Built with npm
+pack; the archive is unpatched. Older archives remain for upgrade tests and rollback.
+
+SHA-512:
+
+```text
+b77161ea7ce662edf24e1a6f9ea70515bf13ba79f425f33a13f4ec562b295fb0c3ff319d554de65aaa7f4dad5dda4835b5ceafde4939854d5c9fe4d0ccdadde5
+sha512-t3Fh6nzmYu3yThpvnqcFFb8Tunn0JfM6E/TsVispX7DD/zGdVU3mWqp/Ta1d2kg1tc6v3kk5hU1cn+TQzNrd5Q==
+```
+
+Dependencies and npm integrity are pinned in package-lock.json.
+
+## Previous: 0.9.3
 
 Source: visitor-verdict/server on branch main (commit 4754111, tag server-v0.9.3, 29 Dec 2026).
-Adds Anchor Browser and Amazon Bedrock AgentCore Browser as platforms, metricsmine and
-ScanMySEO as crawlers, and the probable Meta Muse hint in visitor labels. Built with npm
-pack; the archive is unpatched. Older archives remain for upgrade tests and rollback.
 
 SHA-512:
 
@@ -11,8 +24,6 @@ SHA-512:
 d0c96df8ff45b5719a3234ab01d7008c4f214bcc88ea26371203c6956a4b10f1d60b3f58395868368fef27fd975ca00689cee52712c6d11b7a63b87883d1e63e
 sha512-0Mlt+P9FtXGaMjSrAdcAjE8hS8yI6iY3EgPGlWpLEPHWCz9YOVhoNo/vJ/2XXKAGic7lJxLG0Rt6Y7h4g9HmPg==
 ```
-
-Dependencies and npm integrity are pinned in package-lock.json.
 
 ## Previous: 0.9.2
 

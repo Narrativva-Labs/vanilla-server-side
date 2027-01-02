@@ -1,6 +1,6 @@
 {
   "name": "vanilla-server-side",
-  "version": "0.6.9",
+  "version": "0.6.10",
   "private": true,
   "description": "Independent, self-hosted parallel web analytics",
   "license": "MIT",
@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "fastify": "^5.12.10",
-    "visitor-verdict-server": "file:vendor/visitor-verdict-server-0.9.3.tgz"
+    "visitor-verdict-server": "file:vendor/visitor-verdict-server-0.9.4.tgz"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

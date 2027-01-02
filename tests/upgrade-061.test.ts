@@ -217,16 +217,16 @@ for (const route of ["/d", "/e"])
   });
 it("pins vendor bytes, package version and npm integrity", () => {
   const bytes = readFileSync(
-    new URL("../vendor/visitor-verdict-server-0.9.3.tgz", import.meta.url),
+    new URL("../vendor/visitor-verdict-server-0.9.4.tgz", import.meta.url),
   );
   const digest = createHash("sha512").update(bytes).digest();
   expect(digest.toString("hex")).toBe(
-    "d0c96df8ff45b5719a3234ab01d7008c4f214bcc88ea26371203c6956a4b10f1d60b3f58395868368fef27fd975ca00689cee52712c6d11b7a63b87883d1e63e",
+    "b77161ea7ce662edf24e1a6f9ea70515bf13ba79f425f33a13f4ec562b295fb0c3ff319d554de65aaa7f4dad5dda4835b5ceafde4939854d5c9fe4d0ccdadde5",
   );
   const lock = JSON.parse(readFileSync(new URL("../package-lock.json", import.meta.url), "utf8"));
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-  expect(pkg.version).toBe("0.6.9");
-  expect(lock.packages["node_modules/visitor-verdict-server"].version).toBe("0.9.3");
+  expect(pkg.version).toBe("0.6.10");
+  expect(lock.packages["node_modules/visitor-verdict-server"].version).toBe("0.9.4");
   expect(lock.version).toBe(pkg.version);
   expect(lock.packages[""].version).toBe(pkg.version);
   expect(lock.packages["node_modules/visitor-verdict-server"].integrity).toBe(

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.10 — 2027-01-02
+
+- Bundle visitor-verdict-server 0.9.4: Amazonbot, Amzn-SearchBot, Amzn-User, LinkupBot and Linkup-User are verified against the IP lists their operators publish, Parsebot and JustCopy by their signatures. GeordyBot is recognised as an unverified crawler. Addresses outside the new lists stay unverified and are never reported as spoofed.
+- The key directories grow from 26 to 28, so `/health` shows `28/28`. If you restrict outbound HTTPS, allow `amzndevresources.com`, `www.linkup.so`, `parseapi.com` and `justcopy.ai`.
+- Accept the four new operators in the server verdict echo.
+
 ## 0.6.9 — 2026-12-29
 
 - Bundle visitor-verdict-server 0.9.3: Anchor Browser and Amazon Bedrock AgentCore Browser verify as platforms (`automation_verified`), metricsmine and ScanMySEO as crawlers. The key directories grow from 12 to 26, so `/health` shows `26/26`; if you restrict outbound HTTPS, allow the new hosts listed in the bundled registry.

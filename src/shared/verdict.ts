@@ -1,5 +1,9 @@
-/** Wire vocabulary from visitor-verdict-server 0.9.3 defaultRegistry. */
+/** Wire vocabulary from visitor-verdict-server 0.9.4 defaultRegistry. */
 export const verdictOperators = [
+  "justcopy",
+  "parseapi",
+  "geordy",
+  "linkup",
   "kimi",
   "keenable",
   "sofya",
